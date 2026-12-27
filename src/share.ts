@@ -215,10 +215,17 @@ export function reportHTML(
   plan: Plan,
   feed: { items: Incident[]; checked: number; error: boolean },
   option?: Trip,
+  speeds: {
+    reading: import("./traffic.ts").SpeedReading;
+    meters: number;
+  }[] = [],
 ): string {
   if (!validPlan(city, plan)) throw Error("This trip cannot be exported.");
   const { before, after: fastest } = analyze(city, plan);
   const after = option || fastest;
+  const snapshot = speeds.filter(
+    ({ reading: r }) => Date.now() - r.observed <= 900000,
+  );
   const metric = (t: Trip | null) =>
     t ? `${duration(t.seconds)} · ${km(t.meters)}` : "No route available";
   const delta = before && after ? after.seconds - before.seconds : null;
@@ -270,7 +277,7 @@ export function reportHTML(
   <title>CityPulse trip report</title><style>
   *{box-sizing:border-box}body{margin:0;background:#eef3f3;color:#173746;font:15px/1.55 system-ui,sans-serif}main{max-width:850px;margin:24px auto;padding:32px;background:white;border:1px solid #dce5e5;border-radius:12px}header{border-bottom:3px solid #007c72;padding-bottom:16px}.brand{font-weight:800;letter-spacing:.12em;color:#007c72;font-size:13px}h1{font-size:30px;line-height:1.2;margin:8px 0;overflow-wrap:anywhere}h2{font-size:19px;margin:24px 0 8px}p{margin:6px 0}small,.muted{color:#526775}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.card{padding:12px;border:1px solid #dce5e5;border-radius:8px}.card strong{display:block;font-size:17px}.map{border:1px solid #dce5e5;border-radius:8px;overflow:hidden}.map svg{display:block;width:100%}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin:8px 0}.swatch{display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:5px}li{margin:6px 0;overflow-wrap:anywhere}section{break-inside:avoid}footer{border-top:1px solid #dce5e5;margin-top:22px;padding-top:12px;font-size:12px;color:#526775}.names{overflow-wrap:anywhere}@media(max-width:560px){main{margin:0;padding:16px}.metrics{grid-template-columns:1fr}}@media print{body{background:white}main{border:0;margin:0;padding:0;max-width:none}.card,.map{print-color-adjust:exact}a{color:inherit}}
   </style></head><body><main><header><div class="brand">CITYPULSE / TRIP REPORT</div>
-  <h1>${escape(plan.start.name)} → ${escape(plan.end.name)}</h1><div class="muted">London · Generated ${escape(new Date().toISOString())}</div></header>
+  <h1>${escape(plan.start.name)} → ${escape(plan.end.name)}</h1><div class="muted">${city.streets.bounds[0] > 20 ? "Helsinki" : "London"} · Generated ${escape(new Date().toISOString())}</div></header>
   <div class="metrics"><div class="card"><small>Baseline</small><strong>${escape(metric(before))}</strong></div>
   <div class="card"><small>${option ? "Selected backup" : "With selected closures"}</small><strong>${escape(metric(after))}</strong></div>
   <div class="card"><small>Time change</small><strong>${escape(changes)}</strong></div></div>
@@ -278,7 +285,7 @@ export function reportHTML(
   <div class="legend"><span><i class="swatch" style="border-color:#748b9c;border-top-style:dashed"></i>Baseline</span><span><i class="swatch" style="border-color:#007c72"></i>Revised</span><span>× Closure</span><span>A Start · B Destination</span></div>
   <section><h2>Street directions</h2><p class="names"><strong>Baseline</strong> · ${names(before)}</p><p class="names"><strong>Revised</strong> · ${names(after)}</p></section>
   <section><h2>Selected closures</h2><ul>${closures}</ul></section>
-  <section><h2>Nearby TfL reports</h2><p class="muted">Within 250 m of the revised route. Checked ${escape(checkedText)}.${feed.error ? " The latest check failed; any reports shown may be stale." : ""}</p><ul>${incidents}</ul></section>
+  ${city.streets.bounds[0] > 20 ? `<section><h2>Nearby speed readings</h2><p>Fintraffic / Digitraffic · CC BY 4.0. Five-minute means at export, matched by distance and direction. Sensors may be on parallel roads. These readings do not change trip estimates.</p><ul>${snapshot.map(({ reading: r, meters }) => `<li>${escape(r.name)} · ${escape(r.direction)} · ${Math.round(r.kmh)} km/h · ${Math.round(meters)} m from route · ${new Date(r.observed).toISOString()}</li>`).join("") || "<li>No recent matching observations.</li>"}</ul></section>` : `<section><h2>Nearby TfL reports</h2><p class="muted">Within 250 m of the revised route. Checked ${escape(checkedText)}.${feed.error ? " The latest check failed; any reports shown may be stale." : ""}</p><ul>${incidents}</ul></section>`}
   <footer>Travel times use static road speeds and exclude traffic, signals and turn restrictions. Reports are informational and do not automatically close roads. Map data © OpenStreetMap contributors, ODbL. Network snapshot ${escape(city.streets.date)}.</footer>
   </main></body></html>`;
 }

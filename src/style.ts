@@ -28,7 +28,7 @@ for (const [i, types] of [
         ["exponential", 1.5],
         ["zoom"],
         10,
-        0.3,
+        [0.3, 0.7, 1.2][i],
         13,
         [1.2, 2.3, 3][i],
         16,
@@ -45,7 +45,10 @@ export const baseStyle = {
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
     world: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
-    river: { type: "geojson", data: new URL("water.json",document.baseURI).href },
+    river: {
+      type: "geojson",
+      data: new URL("water.json", document.baseURI).href,
+    },
   },
   layers: [
     {
@@ -140,7 +143,10 @@ export const baseStyle = {
       filter: [
         "in",
         ["get", "class"],
-        ["literal", ["suburb", "neighbourhood", "quarter"]],
+        [
+          "literal",
+          ["city", "town", "suburb", "neighbourhood", "quarter", "village"],
+        ],
       ],
       layout: {
         ...textLayout,

@@ -21,6 +21,8 @@ import {
   Ban,
   X,
 } from "lucide-react";
+import { areaName, hel, bearingLabel, speedName } from "./Travel";
+import type { SpeedReading } from "./traffic";
 import { baseStyle } from "./style";
 import {
   center,
@@ -36,6 +38,9 @@ import type { Point } from "./routing";
 setWorkerUrl(workerUrl);
 export type View = { point?: Point; zoom?: number; overview?: boolean };
 type Props = {
+  speeds: SpeedReading[];
+  sensor?: string;
+  inspectSpeed: (r: SpeedReading) => void;
   city: City;
   mapMode: "usual" | "both" | "selected";
   alternative: boolean;
@@ -118,13 +123,13 @@ export default function MapView(props: Props) {
         container: element.current!,
         style: baseStyle,
         attributionControl: false,
-        center: [-0.128, 51.501],
+        center: hel ? [24.941, 60.171] : [-0.128, 51.501],
         zoom: 13,
-        minZoom: 10,
+        minZoom: 8,
         maxZoom: 18,
         maxBounds: [
-          [-0.315, 51.4],
-          [0.07, 51.625],
+          [streets.bounds[0] - 0.35, streets.bounds[1] - 0.21],
+          [streets.bounds[2] + 0.35, streets.bounds[3] + 0.21],
         ],
         dragRotate: false,
         touchPitch: false,
@@ -151,7 +156,19 @@ export default function MapView(props: Props) {
     };
     map.on("moveend", update);
     map.on("click", (e) => latest.current.onPick([e.lngLat.lng, e.lngLat.lat]));
-    const observer = new ResizeObserver(() => map.resize());
+    let lastWidth = element.current!.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const width = element.current!.clientWidth;
+      map.resize();
+      if (
+        width !== lastWidth &&
+        !latest.current.view.point &&
+        !latest.current.view.overview &&
+        !latest.current.fresh
+      )
+        fit(map);
+      lastWidth = width;
+    });
     observer.observe(element.current!);
     map.once("style.load", () => {
       const [w, s, e, n] = streets.bounds;
@@ -210,11 +227,11 @@ export default function MapView(props: Props) {
       offline = true;
       setFallback(true);
       const groups: Point[][][] = [[], []];
-      for (const [a, b, , , , cls] of streets.edges)
-        groups[/primary|secondary|trunk|tertiary/.test(cls) ? 1 : 0].push([
-          streets.nodes[a],
-          streets.nodes[b],
-        ]);
+      for (const [a, b, , , , cls] of streets.edges) {
+        const major = /primary|secondary|trunk|tertiary|motorway/.test(cls);
+        if (streets.edges.length > 240000 && !major) continue;
+        groups[major ? 1 : 0].push([streets.nodes[a], streets.nodes[b]]);
+      }
       groups.forEach((coordinates, i) => {
         const id = "offline" + i;
         map.addSource(id, {
@@ -345,6 +362,34 @@ export default function MapView(props: Props) {
     if (feed || props.showFeed)
       for (const i of props.incidents)
         pin(i.point, "report", "!", i.title, () => props.onIncident(i));
+    if (hel && (feed || props.showFeed)) {
+      const stations = new Map<string, SpeedReading[]>();
+      for (const r of props.speeds) {
+        const key = r.point.join(",");
+        const group = stations.get(key) ?? [];
+        group.push(r);
+        stations.set(key, group);
+      }
+      for (const group of stations.values()) {
+        const current =
+          group.find((r) => r.id === props.sensor) ??
+          group.reduce((a, b) => (a.kmh < b.kmh ? a : b));
+        const detail = group
+          .map((r) => bearingLabel(r) + " " + Math.round(r.kmh) + " km/h")
+          .join(" · ");
+        pin(
+          current.point,
+          "speedDot" +
+            (current.id === props.sensor ? " speedActive" : "") +
+            (props.speeds.length > 8 && zoom < 11 && current.id !== props.sensor
+              ? " tinySpeed"
+              : ""),
+          String(Math.round(current.kmh)),
+          speedName(current.name) + " · " + detail,
+          () => props.inspectSpeed(current),
+        );
+      }
+    }
     if (props.pinPoint)
       pin(props.pinPoint, "chosenPoint", "•", "Selected point");
     if (preview)
@@ -379,6 +424,7 @@ export default function MapView(props: Props) {
       ];
       if (
         safe.every((p) => xy.dist(map.project(p)) > 90) &&
+        props.speeds.every((r) => xy.dist(map.project(r.point)) > 75) &&
         element.current!.clientWidth > 560
       )
         pin(
@@ -393,6 +439,8 @@ export default function MapView(props: Props) {
     ready,
     plan,
     props.incidents,
+    props.speeds,
+    props.sensor,
     props.fresh,
     props.pinPoint,
     preview,
@@ -417,7 +465,7 @@ export default function MapView(props: Props) {
       <div className="mapTop">
         <div className="region">
           <MapPin size={15} />
-          Central London <span>UK</span>
+          {areaName} <span>{hel ? "FI" : "UK"}</span>
         </div>
         <div className="mapTools">
           <button
@@ -469,7 +517,12 @@ export default function MapView(props: Props) {
             [
               ["Baseline route", base, setBase, false],
               ["Districts & roads", labels, setLabels, false],
-              ["TfL disruptions", feed, setFeed, props.showFeed],
+              [
+                hel ? "Speed sensors" : "TfL disruptions",
+                feed,
+                setFeed,
+                props.showFeed,
+              ],
               ["Hospitals", hosp, setHosp, props.showHospitals],
             ] as const
           ).map(([text, state, change, lock]) => (
@@ -521,8 +574,12 @@ export default function MapView(props: Props) {
           )}
           {(feed || props.showFeed) && (
             <span>
-              <TriangleAlert size={14} color="var(--gold)" />
-              TfL report
+              {hel ? (
+                <i className="speedSymbol" />
+              ) : (
+                <TriangleAlert size={14} color="var(--gold)" />
+              )}
+              {hel ? "Speed · km/h" : "TfL report"}
             </span>
           )}
           {(hosp || props.showHospitals) && (

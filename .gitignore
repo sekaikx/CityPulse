@@ -6,3 +6,4 @@ dist/
 .vite/
 
 dist-static/
+__pycache__/

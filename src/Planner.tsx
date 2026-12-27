@@ -53,10 +53,12 @@ import { type Feed, delta } from "./analysis";
 import { nearbyReports } from "./insights";
 import type { Point } from "./routing";
 import type { View } from "./MapView";
+import { areaName, hel, TrafficCheck } from "./Travel";
 import { alternatives } from "./alternatives";
 
 export type Mode = "start" | "end" | "close" | null;
 type Props = {
+  traffic: import("react").ReactNode;
   city: City;
   plan: Plan;
   base: Trip | null;
@@ -117,7 +119,7 @@ function SearchPanel({ p }: { p: Props }) {
     () => (trip ? alongRoute(city, trip) : []),
     [city, trip],
   );
-  const code = postcode(query);
+  const code = hel ? null : postcode(query);
   const list = useMemo(() => {
     if (!query && streets && recommended.length)
       return recommended.map((r) => ({
@@ -126,14 +128,12 @@ function SearchPanel({ p }: { p: Props }) {
         edge: r.edge,
         place: undefined as Place | undefined,
       }));
-    return city
-      .search(query, streets)
-      .map((place) => ({
-        name: place[2],
-        place,
-        type: place[3],
-        edge: streets ? city.roadId(place[2]) : undefined,
-      }));
+    return city.search(query, streets).map((place) => ({
+      name: place[2],
+      place,
+      type: place[3],
+      edge: streets ? city.roadId(place[2]) : undefined,
+    }));
   }, [query, streets, city, recommended]);
   function pick(i: number) {
     const row = list[i];
@@ -156,7 +156,7 @@ function SearchPanel({ p }: { p: Props }) {
         ? await lookup(city, query, request.signal)
         : await new Promise<Pin>((resolve, reject) => {
             if (!navigator.geolocation)
-              return reject(Error("Location unavailable. Try a postcode."));
+              return reject(Error("Location unavailable. Try a map pin."));
             navigator.geolocation.getCurrentPosition(
               (pos) => {
                 try {
@@ -172,11 +172,7 @@ function SearchPanel({ p }: { p: Props }) {
                 }
               },
               () =>
-                reject(
-                  Error(
-                    "Location unavailable. Use a place, postcode or map pin.",
-                  ),
-                ),
+                reject(Error("Location unavailable. Use a place or map pin.")),
               { timeout: 9000 },
             );
           });
@@ -199,7 +195,7 @@ function SearchPanel({ p }: { p: Props }) {
           <ArrowLeft />
           Back to trip
         </button>
-        <small>Central London</small>
+        <small>{areaName}</small>
       </div>
       <h2>
         {streets
@@ -221,7 +217,9 @@ function SearchPanel({ p }: { p: Props }) {
           placeholder={
             streets
               ? "Search for a road or bridge"
-              : "Place, street or full postcode"
+              : hel
+                ? "Place, station or street"
+                : "Place, street or full postcode"
           }
           value={query}
           onChange={(e) => {
@@ -321,10 +319,7 @@ function SearchPanel({ p }: { p: Props }) {
               </button>
             ))}
             {!list.length && (
-              <p>
-                No local match. Try a shorter name, a full postcode or a point
-                on the map.
-              </p>
+              <p>No local match. Try a shorter name or a point on the map.</p>
             )}
           </div>
         </>
@@ -463,19 +458,18 @@ function Options({ p }: { p: Props }) {
                   ? Math.round((1 - r.overlap) * 100) +
                     "% of the fastest path avoided · "
                   : ""}
-                {reports === null
-                  ? "TfL unavailable"
-                  : reports +
-                    (reports === 1 ? " report nearby" : " reports nearby")}
+                {hel
+                  ? "Estimated drive"
+                  : reports === null
+                    ? "TfL unavailable"
+                    : reports +
+                      (reports === 1 ? " report nearby" : " reports nearby")}
               </small>
             </button>
           );
         },
       )}
-      <small>
-        Options are sampled detours. Reports within 250 m may be on different
-        roads.
-      </small>
+      <small>Options are sampled detours. Times exclude live traffic.</small>
     </div>
   );
 }
@@ -563,7 +557,7 @@ export default function Planner(p: Props) {
         </button>
       </div>
       <div className="row sectionHeading">
-        <h3>Test closures</h3>
+        <h3>{plan.cuts.length ? "Test closures" : "No test closures"}</h3>
         <button className="text" onClick={() => p.choose("close")}>
           <Plus />
           Add closure
@@ -586,31 +580,28 @@ export default function Planner(p: Props) {
             </button>
           </div>
         ))}
-        {!plan.cuts.length && (
-          <button className="emptyCuts" onClick={() => p.choose("close")}>
-            Choose a street on this route <ChevronRight />
-          </button>
-        )}
       </div>
-      <div className="row editRow">
-        {!!plan.cuts.length && <small>Simulated only</small>}
-        <div>
-          {p.canUndo && (
-            <button className="text" onClick={p.undo}>
-              <Undo2 />
-              Undo
-            </button>
-          )}
-          {!!plan.cuts.length && (
-            <button
-              className="text"
-              onClick={() => p.change({ ...plan, cuts: [] })}
-            >
-              Clear all
-            </button>
-          )}
+      {(plan.cuts.length > 0 || p.canUndo) && (
+        <div className="row editRow">
+          {!!plan.cuts.length && <small>Simulated only</small>}
+          <div>
+            {p.canUndo && (
+              <button className="text" onClick={p.undo}>
+                <Undo2 />
+                Undo
+              </button>
+            )}
+            {!!plan.cuts.length && (
+              <button
+                className="text"
+                onClick={() => p.change({ ...plan, cuts: [] })}
+              >
+                Clear all
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {displayed && base ? (
         <>
           <section className="verdict" aria-live="polite">
@@ -622,7 +613,7 @@ export default function Planner(p: Props) {
                     ? "With closures"
                     : "Fastest route"}
               </small>
-              <span>{km(displayed.meters)}</span>
+              <span>Estimate · {km(displayed.meters)}</span>
             </div>
             <div className="journeyTime">
               <strong>{duration(displayed.seconds)}</strong>
@@ -668,39 +659,44 @@ export default function Planner(p: Props) {
             </div>
           </section>
           {(options || option) && <Options p={p} />}
-          <div className="tripReports">
-            <div className="row">
-              <h3>Near this route</h3>
-              <small>Within 250 m</small>
+          {hel ? (
+            p.traffic
+          ) : (
+            <div className="tripReports">
+              <div className="row">
+                <h3>Near this route</h3>
+                <small>Within 250 m</small>
+              </div>
+              {!near ? (
+                <p>
+                  {feed.busy
+                    ? "Checking TfL…"
+                    : "TfL unavailable. Check again in Disruptions."}
+                </p>
+              ) : !near.length ? (
+                <p>No active TfL reports within 250 m.</p>
+              ) : (
+                near.map(({ incident, meters }) => (
+                  <button
+                    className="entry"
+                    key={incident.id}
+                    onClick={() => p.details(incident)}
+                  >
+                    <TriangleAlert />
+                    <div>
+                      <b>{incident.title}</b>
+                      <small>
+                        {incident.category} · {incident.severity} ·{" "}
+                        {Math.round(meters)} m away
+                      </small>
+                    </div>
+                    <ChevronRight />
+                  </button>
+                ))
+              )}
             </div>
-            {!near ? (
-              <p>
-                {feed.busy
-                  ? "Checking TfL…"
-                  : "TfL unavailable. Check again in Disruptions."}
-              </p>
-            ) : !near.length ? (
-              <p>No active TfL reports within 250 m.</p>
-            ) : (
-              near.map(({ incident, meters }) => (
-                <button
-                  className="entry"
-                  key={incident.id}
-                  onClick={() => p.details(incident)}
-                >
-                  <TriangleAlert />
-                  <div>
-                    <b>{incident.title}</b>
-                    <small>
-                      {incident.category} · {incident.severity} ·{" "}
-                      {Math.round(meters)} m away
-                    </small>
-                  </div>
-                  <ChevronRight />
-                </button>
-              ))
-            )}
-          </div>
+          )}
+          <TrafficCheck plan={plan} city={city} />
           <details className="steps">
             <summary>
               <ChevronDown />

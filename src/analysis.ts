@@ -44,7 +44,7 @@ function endpoint(city: City, name: string, current: Pin) {
             "”. Select the exact endpoint in Scenario and ask again using the current trip."
         : "No exact match for “" +
             name +
-            "” in central London. Pick the endpoint on the map first.",
+            "” in London. Pick the endpoint on the map first.",
     );
   return city.pinFor(hits[0]);
 }
@@ -55,7 +55,7 @@ function closure(city: City, name: string): Closure {
     throw Error(
       "Could not locate “" +
         name +
-        "” in central London. Check its full name or pick it on the map.",
+        "” in London. Check its full name or pick it on the map.",
     );
   const cut = { edge, whole: true };
   const selected = new Set(section(city, cut));
@@ -94,7 +94,7 @@ export function resolve(city: City, current: Plan, raw: Intent) {
   const i = parseIntent(raw);
   if (i.action === "unsupported")
     throw Error(
-      "I can compare central London routes, road closures, hospital access and nearby TfL reports. Try naming a street or bridge. Live speed predictions are unavailable.",
+      "I can compare London routes, road closures, hospital access and nearby TfL reports. Try naming a street or bridge. Live speed predictions are unavailable.",
     );
   const start = endpoint(city, i.start, current.start),
     end = endpoint(city, i.end, current.end);

@@ -74,7 +74,21 @@ export function reports(raw: Report[], bounds: Streets["bounds"]): Incident[] {
   });
 }
 export function build(streets: Streets, places: Place[]) {
+  const finland = streets.bounds[0] > 20;
   const net = new Network(streets);
+  if (finland) {
+    const origin = places.find(
+        (p) => p[2] === "Helsinki" && p[3] === "station",
+      )!,
+      airport = places.find(
+        (p) => p[2] === "Lentoasema" && p[3] === "station",
+      )!;
+    places = [
+      [origin[0], origin[1], "Helsinki Central Station", "station"],
+      [airport[0], airport[1], "Helsinki Airport Station", "station"],
+      ...places,
+    ];
+  }
   const names = new Map<string, number[]>();
   streets.edges.forEach((e, i) => {
     if (!e[2]) return;
@@ -93,11 +107,17 @@ export function build(streets: Streets, places: Place[]) {
     if (!p) throw Error("Example place missing: " + name);
     return { name, node: net.pin([p[0], p[1]]).node };
   };
-  const sample: Plan = {
-    start: pin("London Victoria"),
-    end: pin("London Waterloo"),
-    cuts: [{ edge: names.get("Westminster Bridge")![0], whole: true }],
-  };
+  const sample: Plan = finland
+    ? {
+        start: pin("Helsinki Central Station"),
+        end: pin("Helsinki Airport Station"),
+        cuts: [],
+      }
+    : {
+        start: pin("London Victoria"),
+        end: pin("London Waterloo"),
+        cuts: [{ edge: names.get("Westminster Bridge")![0], whole: true }],
+      };
   const index = [...places, ...roads].map((p) => ({
     place: p,
     key: normalize(p[2]),
@@ -110,6 +130,12 @@ export function build(streets: Streets, places: Place[]) {
   }
   function search(q: string, roadsOnly = false) {
     const k = normalize(q);
+    if (!k && finland)
+      return roadsOnly
+        ? roads.filter((r) =>
+            ["Kehä I", "Länsiväylä", "Tuusulanväylä"].includes(r[2]),
+          )
+        : places.slice(0, 2);
     if (!k && roadsOnly)
       return roads.filter((p) =>
         [
@@ -121,7 +147,12 @@ export function build(streets: Streets, places: Place[]) {
       );
     if (!k)
       return [
-        places.find((p) => p[2] === "Trafalgar Square")!,
+        ...[
+          "Heathrow Terminal 5",
+          "Canary Wharf",
+          "Wembley Stadium",
+          "Trafalgar Square",
+        ].map((n) => places.find((p) => p[2] === n)!),
         places.find((p) => p[2] === "St Thomas' Hospital")!,
         places.find((p) => p[2] === "The Shard")!,
       ].filter(Boolean);
@@ -186,7 +217,10 @@ export function build(streets: Streets, places: Place[]) {
   };
 }
 function normalize(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^a-z0-9]/g, "");
 }
 export type City = ReturnType<typeof build>;
 export const road = (c: City, id: number) =>
@@ -248,7 +282,7 @@ export function geojson(c: City, p: Plan, option?: Trip) {
     networkDate: c.streets.date,
     exported: new Date().toISOString(),
     model:
-      "Static speed estimates. No traffic, signals or turn restrictions. No automatic TfL closures.",
+      "Static speed estimates. No traffic, signals or turn restrictions. No automatic road closures.",
     from: p.start.name,
     to: p.end.name,
     features: [

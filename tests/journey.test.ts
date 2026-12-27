@@ -59,7 +59,7 @@ test("postcode validation and map pins respect bounds and road distance", () => 
   assert.equal(postcode("SW1A"), null);
   assert.equal(postcode("London"), null);
   assert.equal(pinAt(city, [0, 0], "Origin").name, "Origin");
-  assert.throws(() => pinAt(city, [1, 1]), /Outside central London/);
+  assert.throws(() => pinAt(city, [1, 1]), /Outside the selected area/);
   assert.throws(
     () => pinAt(city, [0.009, 0.009]),
     /No usable road within 250 m/,

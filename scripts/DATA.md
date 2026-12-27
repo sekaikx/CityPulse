@@ -1,4 +1,6 @@
-# London map data
+# OSM extracts
+
+## Central London (legacy)
 
 Street and place data © OpenStreetMap contributors, available under the
 [Open Database License](https://www.openstreetmap.org/copyright).
@@ -27,3 +29,18 @@ Run python scripts/build_water.py --fetch to refresh public/water.json.
 The conversion uses outer rings and omits inner holes.
 Street access uses motorcar, motor_vehicle, vehicle, then access precedence.
 Busway and bus gate highway classes are excluded. Node-level barriers are not modeled.
+
+## London
+
+The wider network uses a Geofabrik Greater London PBF. The bounding rectangle is west −0.50, south 51.35, east 0.18 and north 51.635, clipped to available roads. Some points near the rectangle's edges fall outside the extract. Build with Python 3 and osmium, starting from the repo root.
+
+    python -m pip install osmium
+    python scripts/wider_london.py path/to/greater-london-latest.osm.pbf
+
+This writes gzip-compressed JSON to public/london/*.bin. Shared nodes and one-way rules are retained. Other points are simplified at a five-metre tolerance. Unnamed service roads, driveways and parking aisles are omitted. Central London landmarks are included as fallback entries. The smaller Central London map uses the original snapshot and graph, so its snapped points and results can differ.
+
+## Helsinki
+
+    python scripts/helsinki.py ../helsinki-raw
+
+Bounds are west 24.73, south 60.13, east 25.20 and north 60.34. Twelve Overpass tiles supply roads. The place index includes English and Finnish search aliases for railway and airport locations. Use a fresh scratch folder for a new snapshot. The build creates gzip files from the exported JSON for faster network loading. Speed measurements come from Fintraffic directly and are never baked into the graph.

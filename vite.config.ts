@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { defineConfig } from "vite";
+import { driveMiddleware } from "./server/drivetime.ts";
 import { middleware } from "./server/nim.ts";
 export default defineConfig({
   base: "./",
@@ -9,7 +10,12 @@ export default defineConfig({
     {
       name: "local-analyst",
       async generateBundle() {
-        for (const file of ["streets", "places"]) {
+        for (const file of [
+          "streets",
+          "places",
+          "helsinki/streets",
+          "helsinki/places",
+        ]) {
           const { readFile } = await import("node:fs/promises");
           this.emitFile({
             type: "asset",
@@ -21,9 +27,11 @@ export default defineConfig({
         }
       },
       configureServer(server) {
+        server.middlewares.use(driveMiddleware());
         server.middlewares.use(middleware());
       },
       configurePreviewServer(server) {
+        server.middlewares.use(driveMiddleware());
         server.middlewares.use(middleware());
       },
     },

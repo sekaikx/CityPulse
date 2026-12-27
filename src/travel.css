@@ -1,0 +1,329 @@
+header {
+  gap: clamp(18px, 2.5vw, 48px);
+}
+.chooseArea,
+.guideButton,
+.liveDrive > a,
+.liveDrive button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chooseArea {
+  background: #19191c;
+  padding: 0 10px;
+  border: 1px solid #373739;
+  border-radius: 5px;
+  color: #dfdfe1;
+}
+.chooseArea select {
+  background: #19191c;
+  color: inherit;
+  font: 550 13px var(--body, sans-serif);
+  border: none;
+  min-height: 33px;
+  cursor: pointer;
+  width: 96px;
+}
+.chooseArea:has(option[value="central"]:checked) select {
+  width: 128px;
+}
+.guideButton {
+  color: #d6d6d9;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 34px;
+}
+.guideButton svg {
+  width: 17px;
+  height: 17px;
+}
+.mapTop .region {
+  display: none;
+}
+.mapTop {
+  justify-content: flex-end;
+}
+.guide > button,
+.guide > section {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  text-align: left;
+  width: 100%;
+}
+.guide > button:hover b,
+.guideMore:hover {
+  text-decoration: underline;
+}
+.guide > button > span,
+.guide > section > span {
+  border-radius: 50%;
+  flex: none;
+  background: #29292c;
+  color: #eee;
+  font: 500 12px var(--mono, monospace);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.guide small,
+.speeds > small,
+.liveDrive small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.guide > button svg,
+.liveDrive button svg:last-child {
+  margin-left: auto;
+  flex: none;
+  width: 16px;
+}
+.guide > button.guideMore {
+  align-items: center;
+  padding-bottom: 0;
+  font-size: 13px;
+  color: #ddd;
+}
+.speeds,
+.liveDrive {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.speeds h3 {
+  font-size: 16px;
+}
+.speeds input {
+  width: 100%;
+  background: #1b1b1e;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 4px;
+  color: #eee;
+  margin-bottom: 14px;
+}
+.speedRow > strong {
+  display: block;
+  font: 600 20px var(--display);
+  text-align: center;
+  min-width: 40px;
+  color: #bfe6d8;
+}
+.speedRow strong small {
+  margin-top: 0;
+  font-size: 10px;
+}
+.speedRow[aria-pressed="true"] {
+  background: #212a28;
+  box-shadow: inset 3px 0 #a2dbc8;
+}
+.map .marker.speedDot {
+  background: #172c26;
+  border: 1px solid #a4ddca;
+  color: #cdf9ea;
+  box-shadow: 0 2px 5px #0008;
+  font: bold 12px var(--display);
+  border-radius: 5px;
+  width: 32px;
+  height: 25px;
+  z-index: 1;
+}
+.map .marker.tinySpeed {
+  height: 11px;
+  width: 11px;
+  font-size: 0;
+  border-radius: 50%;
+  background: #7fd6b8;
+}
+.map .marker.speedActive {
+  z-index: 5;
+  background: #bcf1de;
+  color: #0f1e19;
+  box-shadow: 0 0 0 6px #93eac647;
+}
+.liveDrive a,
+.liveDrive button {
+  font-size: 13px;
+  font-weight: 570;
+  color: #e5e5e8;
+  justify-content: space-between;
+  width: 100%;
+  text-decoration: none;
+}
+.liveDrive a:hover,
+.liveDrive button:hover {
+  text-decoration: underline;
+}
+.liveDrive a svg,
+.liveDrive button svg {
+  width: 16px;
+  height: 16px;
+}
+.liveDrive > small + a {
+  margin-top: 17px;
+}
+.liveTime {
+  padding-top: 10px;
+}
+.liveTime p {
+  margin: 4px 0;
+}
+@media (max-width: 1170px) {
+  .clock {
+    display: none;
+  }
+  header {
+    gap: 18px;
+  }
+  .status {
+    gap: 13px;
+  }
+  .chooseArea {
+    padding-inline: 6px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .chooseArea select {
+    width: 77px;
+  }
+  .chooseArea:has(option[value="central"]:checked) select {
+    width: 114px;
+  }
+}
+@media (max-width: 1020px) {
+  header {
+    gap: 14px;
+    padding-inline: 14px;
+  }
+  .guideButton span,
+  .chooseArea svg,
+  nav button svg {
+    display: none;
+  }
+  .status {
+    gap: 9px;
+  }
+  .brand {
+    gap: 7px;
+    font-size: 18px;
+  }
+  nav {
+    gap: 14px;
+  }
+}
+@media (max-width: 900px) and (min-width: 801px) {
+  .status .live {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    grid-template-columns: auto 1fr auto;
+    gap: 0 12px;
+    grid-template-rows: 49px 42px;
+  }
+  .chooseArea {
+    justify-self: start;
+    max-width: 100%;
+    padding-inline: 4px;
+  }
+  .chooseArea select,
+  .chooseArea:has(option[value="central"]:checked) select {
+    max-width: 100%;
+    width: 85px;
+    min-height: 30px;
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .brand img {
+    width: 25px;
+    height: 25px;
+  }
+  .status .live {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .guideButton {
+    min-width: 26px;
+    justify-content: center;
+  }
+  nav {
+    gap: 5px;
+  }
+  .speeds input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .status .live {
+    display: none;
+  }
+  .guideButton span {
+    display: inline;
+    font-size: 12px;
+  }
+  header {
+    gap: 0 6px;
+    padding-inline: 10px;
+  }
+  .chooseArea select {
+    width: 76px;
+  }
+}
+@media (max-width: 330px) {
+  .guideButton span {
+    display: none;
+  }
+}
+
+.legend i.speedSymbol {
+  width: 10px;
+  height: 10px;
+  background: #91ddc7;
+  border: 1px solid #beebdd;
+  border-radius: 3px;
+}
+.sensorDetail {
+  padding: 12px 14px;
+  background: #18221f;
+  font-size: 13px;
+  margin-bottom: 8px;
+  border-left: 3px solid #a2dbc8;
+}
+.sensorDetail .secondary {
+  width: 100%;
+  padding: 9px;
+}
+.sensorDetail p {
+  margin: 7px 0 12px;
+}
+@media (min-width: 381px) and (max-width: 800px) {
+  .guideButton span {
+    display: inline;
+    font-size: 11px;
+  }
+  .guideButton {
+    gap: 3px;
+  }
+  .chooseArea select,
+  .chooseArea:has(option[value="central"]:checked) select {
+    width: 77px;
+  }
+  .status {
+    gap: 9px;
+  }
+  header {
+    gap: 0 8px;
+    padding-inline: 11px;
+  }
+}

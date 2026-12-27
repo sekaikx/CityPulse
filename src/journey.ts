@@ -30,7 +30,10 @@ export function streetRuns(city: City, trip: Trip) {
     const name = road(city, id);
     const a = trip.points[i],
       b = trip.points[i + 1];
-    const metres = Math.hypot((b[0] - a[0]) * 69300, (b[1] - a[1]) * 111195);
+    const metres = Math.hypot(
+      (b[0] - a[0]) * 111195 * Math.cos((a[1] * Math.PI) / 180),
+      (b[1] - a[1]) * 111195,
+    );
     const prev = list.at(-1);
     if (prev && prev.name === name) prev.metres += metres;
     else list.push({ name, edge: id, metres, point: a });
@@ -127,7 +130,7 @@ export function groupTrials(rows: Trial[]) {
 export function pinAt(city: City, p: Point, name?: string): Pin {
   if (!inside(p, city.streets.bounds))
     throw Error(
-      "Outside central London. Choose a point inside the dashed boundary.",
+      "Outside the selected area. Choose a point inside the dashed boundary.",
     );
   const n = city.net.pin(p);
   if (n.meters > 250)

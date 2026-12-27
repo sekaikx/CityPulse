@@ -22,7 +22,8 @@ try {
     page.getByRole("button", { name, exact: true }).first().click();
   const nav = (name) =>
     page.locator("nav button").filter({ hasText: name }).click();
-  const url = process.env.STATIC_URL || server.resolvedUrls.local[0];
+  const url =
+    (process.env.STATIC_URL || server.resolvedUrls.local[0]) + "?area=central";
   await page
     .context()
     .grantPermissions(["clipboard-read", "clipboard-write", "geolocation"]);

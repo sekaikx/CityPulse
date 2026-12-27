@@ -34,6 +34,18 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./app.css";
 import "./console.css";
 import "./trip.css";
+import "./travel.css";
+import {
+  Region,
+  Guide,
+  SpeedList,
+  useSpeeds,
+  area,
+  areaName,
+  prefix,
+  hel,
+} from "./Travel";
+import type { SpeedReading } from "./traffic";
 import { alternatives } from "./alternatives";
 import Planner, { type Mode } from "./Planner";
 import { Scan } from "./Scan";
@@ -65,7 +77,7 @@ import type { Point } from "./routing";
 const root = createRoot(document.getElementById("root")!);
 const time = (d: number) =>
   new Date(d).toLocaleTimeString("en-GB", {
-    timeZone: "Europe/London",
+    timeZone: hel ? "Europe/Helsinki" : "Europe/London",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -74,7 +86,7 @@ const source = "https://api.tfl.gov.uk/Road/all/Disruption";
 const fmt = (d: string) =>
   d
     ? new Date(d).toLocaleString("en-GB", {
-        timeZone: "Europe/London",
+        timeZone: hel ? "Europe/Helsinki" : "Europe/London",
         day: "numeric",
         month: "short",
         hour: "2-digit",
@@ -89,7 +101,7 @@ function Clock() {
   }, []);
   return (
     <span className="clock">
-      {time(now)} <small>LDN</small>
+      {time(now)} <small>{hel ? "HEL" : "LDN"}</small>
     </span>
   );
 }
@@ -121,6 +133,7 @@ function useFeed(city: City) {
     }
   }, [city]);
   useEffect(() => {
+    if (hel) return;
     refresh();
     const t = setInterval(refresh, 300000);
     return () => {
@@ -259,7 +272,9 @@ function App({ city }: { city: City }) {
   const [mode, pick] = useState<Mode>(null),
     [preview, show] = useState<Closure>(),
     [report, openReport] = useState<string>();
-  const [popup, modal] = useState<"save" | "info" | "share" | null>(null),
+  const [popup, modal] = useState<"save" | "info" | "share" | "guide" | null>(
+      null,
+    ),
     [notice, say] = useState(() =>
       location.hash && !readTrip(city, location.hash)
         ? "This link is invalid or out of date. Showing the example."
@@ -326,6 +341,18 @@ function App({ city }: { city: City }) {
   const isDraft = visible !== plan && tab === "Analyst" && !!analyst.draft;
 
   const activeTrip = option ?? after;
+  const speeds = useSpeeds(city, activeTrip);
+  const [sensor, setSensor] = useState<string>();
+  function inspectSpeed(r: SpeedReading) {
+    if (tab !== "Disruptions") go("Disruptions");
+    setSensor(r.id);
+    focus({ point: r.point, zoom: 15 });
+    collapse(false);
+    requestAnimationFrame(() => {
+      const row = document.querySelector('[data-sensor="' + r.id + '"]');
+      row?.scrollIntoView({ block: "center" });
+    });
+  }
   const orderedReports = useMemo(
     () =>
       activeTrip
@@ -390,6 +417,7 @@ function App({ city }: { city: City }) {
       analyst.write("");
     }
     cancel();
+    setSensor(undefined);
     setTab(t);
     collapse(false);
     openReport(undefined);
@@ -534,7 +562,7 @@ function App({ city }: { city: City }) {
       new Blob(
         [
           html
-            ? reportHTML(city, plan, feed, option)
+            ? reportHTML(city, plan, feed, option, speeds.near)
             : JSON.stringify(geojson(city, plan, option), null, 2),
         ],
         {
@@ -543,7 +571,9 @@ function App({ city }: { city: City }) {
       ),
     );
     const a = document.createElement("a");
-    a.download = html ? "CityPulse-trip.html" : "citypulse-london.geojson";
+    a.download = html
+      ? "CityPulse-trip.html"
+      : "citypulse-" + area + ".geojson";
     a.href = url;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -557,8 +587,12 @@ function App({ city }: { city: City }) {
   }, [popup]);
   const nav = [
     ["Scenario", Route, "Trip planner"],
-    ["Disruptions", Radio, "Disruptions"],
-    ["Analyst", SquareTerminal, "Analysis"],
+    ["Disruptions", Radio, hel ? "Traffic" : "Disruptions"],
+    [
+      hel ? "Access" : "Analyst",
+      hel ? Hospital : SquareTerminal,
+      hel ? "Hospitals" : "Analysis",
+    ],
     ["Saved", FolderOpen, "Saved"],
   ] as const;
   const planning = tab === "Scenario" && !point && !mode && !preview;
@@ -607,6 +641,7 @@ function App({ city }: { city: City }) {
           <img src="./mark.svg" alt="" />
           CityPulse
         </div>
+        <Region />
         <nav>
           {nav.map(([name, Icon, label]) => (
             <button
@@ -623,33 +658,51 @@ function App({ city }: { city: City }) {
           ))}
         </nav>
         <div className="status">
-          <button
-            className={
-              "live " + (feed.error ? "error" : feed.checked ? "" : "pending")
-            }
-            onClick={() => go("Disruptions")}
-            title={
-              feed.checked
-                ? "TfL checked at " + time(feed.checked)
-                : "TfL road disruptions"
-            }
-          >
-            <i />
-            {feed.error
-              ? feed.checked
-                ? "Stale feed"
-                : "TfL offline"
-              : feed.checked
-                ? "TfL live"
-                : "Connecting"}
-          </button>
+          {hel ? (
+            <button
+              className={
+                "live " +
+                (speeds.busy ? "pending" : speeds.fresh.length ? "" : "error")
+              }
+              onClick={() => go("Disruptions")}
+            >
+              <i />
+              {speeds.busy
+                ? "Checking"
+                : speeds.fresh.length
+                  ? "Speeds live"
+                  : "No speeds"}
+            </button>
+          ) : (
+            <button
+              className={
+                "live " + (feed.error ? "error" : feed.checked ? "" : "pending")
+              }
+              onClick={() => go("Disruptions")}
+              title={
+                feed.checked
+                  ? "TfL checked at " + time(feed.checked)
+                  : "TfL road disruptions"
+              }
+            >
+              <i />
+              {feed.error
+                ? feed.checked
+                  ? "Stale feed"
+                  : "TfL offline"
+                : feed.checked
+                  ? "TfL live"
+                  : "Connecting"}
+            </button>
+          )}
           <Clock />
           <button
-            className="ic"
-            aria-label="Data and method"
-            onClick={() => modal("info")}
+            className="guideButton"
+            aria-label="How to use CityPulse"
+            onClick={() => modal("guide")}
           >
             <CircleHelp />
+            <span>Guide</span>
           </button>
         </div>
       </header>
@@ -657,6 +710,15 @@ function App({ city }: { city: City }) {
         <div className="mapDesk">
           <div className="mapFrame">
             <MapView
+              speeds={
+                tab === "Disruptions"
+                  ? speeds.fresh
+                  : planning
+                    ? speeds.near.map((r) => r.reading)
+                    : []
+              }
+              sensor={sensor}
+              inspectSpeed={inspectSpeed}
               city={city}
               plan={firstPin ? { ...plan, cuts: [] } : visible}
               before={
@@ -676,7 +738,11 @@ function App({ city }: { city: City }) {
               incidents={
                 tab === "Disruptions" && !selected
                   ? visibleReports.map((x) => x.incident)
-                  : feed.items
+                  : planning && activeTrip
+                    ? orderedReports
+                        .filter((r) => r.meters <= 250)
+                        .map((r) => r.incident)
+                    : feed.items
               }
               view={view}
               onPick={
@@ -808,6 +874,16 @@ function App({ city }: { city: City }) {
             )}
             {tab === "Scenario" && (
               <Planner
+                traffic={
+                  hel ? (
+                    <SpeedList
+                      data={speeds}
+                      pick={inspectSpeed}
+                      compact
+                      all={() => go("Disruptions")}
+                    />
+                  ) : null
+                }
                 key={
                   past.length +
                   "_" +
@@ -862,7 +938,15 @@ function App({ city }: { city: City }) {
                 info={() => modal("info")}
               />
             )}
-            {tab === "Disruptions" && (
+            {tab === "Disruptions" && hel && (
+              <SpeedList
+                data={speeds}
+                pick={inspectSpeed}
+                selected={sensor}
+                avoid={(edge) => review({ edge, whole: false })}
+              />
+            )}
+            {tab === "Disruptions" && !hel && (
               <>
                 <div className="row title">
                   <h2>TfL disruptions</h2>
@@ -1170,15 +1254,39 @@ function App({ city }: { city: City }) {
           </form>
         </Modal>
       )}
+      {popup === "guide" && (
+        <Modal title="How to use CityPulse" close={() => modal(null)}>
+          <Guide
+            start={() => {
+              modal(null);
+              begin();
+            }}
+            scan={
+              after
+                ? () => {
+                    modal(null);
+                    go("Scan");
+                  }
+                : undefined
+            }
+            traffic={() => {
+              modal(null);
+              go("Disruptions");
+            }}
+            info={() => modal("info")}
+          />
+        </Modal>
+      )}
       {popup === "info" && (
         <Modal title="Data & method" close={() => modal(null)}>
-          <h3>Central London · car travel</h3>
+          <h3>{areaName} · car travel</h3>
           <p>
             Pick A and B by street, landmark or map. Click a road to choose a
-            pin or preview a closure. A postcode lookup sends that postcode to
-            Postcodes.io. Browser location is used only on request. Endpoints
-            snap to a nearby road node. Compare fastest paths through the local
-            network before and after excluding the highlighted segments.
+            pin or preview a closure.{" "}
+            {!hel && "A postcode lookup sends that postcode to Postcodes.io."}{" "}
+            Browser location is used only on request. Endpoints snap to a nearby
+            road node. Compare fastest paths through the local network before
+            and after excluding the highlighted segments.
           </p>
           <p>
             The model uses mapped speeds or road class defaults. It respects
@@ -1198,27 +1306,51 @@ function App({ city }: { city: City }) {
             . Map tiles by <a href="https://openfreemap.org">OpenFreeMap</a> and
             © OpenMapTiles. Map tiles and routing data may differ.
           </p>
-          <h3>Analyst privacy</h3>
-          <p>
-            Typed questions and the active endpoint and closure names are sent
-            to NVIDIA for interpretation. The map, report filtering, quick tools
-            and routing calculations run locally. Model output is validated
-            before preview.
-          </p>
-          <h3>UK postcode lookup</h3>
-          <p>
-            Geocoding by <a href="https://postcodes.io/">Postcodes.io</a> using
-            the ONS Postcode Directory. Contains OS data © Crown copyright and
-            database right and National Statistics data © Crown copyright and
-            database right. A postcode may cover several buildings.
-          </p>
-          <h3>Powered by TfL Open Data</h3>
-          <p>
-            <a href={source}>TfL road reports</a> refresh every five minutes and
-            may be cached or delayed. They never change routes automatically.
-            Contains OS data © Crown copyright and database rights 2016. Geomni
-            UK Map data © and database rights [2019].
-          </p>
+          {hel ? (
+            <>
+              <h3>Traffic measurements</h3>
+              <p>
+                Source: Fintraffic /{" "}
+                <a href="https://www.digitraffic.fi/en/">Digitraffic</a>, CC BY
+                4.0. Five-minute means refresh every three minutes. Readings
+                older than 15 minutes are excluded. The route filter checks
+                distance within 100 m and travel direction within 30 degrees.
+                Parallel roads can match. Estimated trip times use mapped
+                speeds.
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>Analyst privacy</h3>
+              <p>
+                Typed questions and the active endpoint and closure names are
+                sent to NVIDIA for interpretation. The map, report filtering,
+                quick tools and routing calculations run locally. Model output
+                is validated before preview.
+              </p>
+              <h3>UK postcode lookup</h3>
+              <p>
+                Geocoding by <a href="https://postcodes.io/">Postcodes.io</a>{" "}
+                using the ONS Postcode Directory. Contains OS data © Crown
+                copyright and database right and National Statistics data ©
+                Crown copyright and database right. A postcode may cover several
+                buildings.
+              </p>
+              <h3>Powered by TfL Open Data</h3>
+              <p>
+                <a href={source}>TfL road reports</a> refresh every five minutes
+                and may be cached or delayed. They never change routes
+                automatically. Contains OS data © Crown copyright and database
+                rights 2016. Geomni UK Map data © and database rights [2019].
+              </p>
+              <p>
+                On configured local installations, Check live drive sends the
+                two snapped pins to TomTom for a separate current-traffic
+                estimate. The link to Google Maps sends your two pins when
+                opened.
+              </p>
+            </>
+          )}
         </Modal>
       )}
     </div>
@@ -1228,32 +1360,52 @@ async function start() {
   root.render(
     <div className="loading">
       <img src="./mark.svg" alt="" />
-      Loading London’s street network…
+      Loading {areaName} streets…
     </div>,
   );
   try {
     const [roads, places] = await Promise.all(
       ["streets", "places"].map(async (f) => {
         if (
-          import.meta.env.PROD &&
+          (import.meta.env.PROD || area === "london") &&
           typeof DecompressionStream !== "undefined"
         ) {
-          const response = await fetch("./" + f + ".bin");
+          const response = await fetch("./" + prefix + f + ".bin");
           if (response.ok && response.body)
             return new Response(
               response.body.pipeThrough(new DecompressionStream("gzip")),
             ).json();
         }
-        const r = await fetch("./" + f + ".json");
+        const r = await fetch("./" + prefix + f + ".json");
         if (!r.ok) throw Error("Missing " + f);
         return r.json();
       }),
     );
+    if (!location.search && location.hash.startsWith("#trip=")) {
+      try {
+        const old = JSON.parse(
+          new TextDecoder().decode(
+            Uint8Array.from(
+              atob(
+                location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/"),
+              ),
+              (c) => c.charCodeAt(0),
+            ),
+          ),
+        );
+        if (old.date !== roads.date) {
+          location.replace(location.pathname + "?area=central" + location.hash);
+          return;
+        }
+      } catch {}
+    }
+    document.title = "CityPulse · " + areaName;
     root.render(<App city={build(roads, places)} />);
   } catch (e) {
     root.render(
       <div className="loading">
         Could not load street data.{" "}
+        <a href="?area=central">Use the smaller London map</a>{" "}
         <button onClick={() => location.reload()}>Retry</button> {String(e)}
       </div>,
     );

@@ -1,22 +1,35 @@
 # CityPulse
 
-**Which road closure would change your journey most?** CityPulse compares driving routes in central London, checks nearby Transport for London reports and tests detours on an OpenStreetMap road network.
+Compare driving routes, test road closures and see current road conditions in London and Helsinki. The planner uses local OpenStreetMap data, so comparing routes works even if an external traffic feed goes down.
 
-![Victoria to Waterloo, via Lambeth Bridge with Westminster Bridge closed](docs/london.png)
+![London detour across Lambeth Bridge](docs/london.png)
 
-## Try it in a minute
+## How to use CityPulse
 
-1. Open the example trip from Victoria to Waterloo. The dashed route crosses Westminster Bridge. Closing it moves the drive to Lambeth Bridge, adding about a minute and 532 metres in the model.
-2. Select **Test roads**. The scan tries up to 24 named stretches of the fastest remaining route, one at a time. Select **Lambeth Bridge** to see what a second closure would do. Preview the change, apply it or go back. **Undo** restores the last trip.
-3. Select **New trip**. Search by place, street or full UK postcode, use your location or pick two points on the map. Both points must be within the central London boundary. A new trip starts with clear roads.
-4. Select **Compare routes** to see up to two backups. Choose one to update the map and the list of reports within 250 metres. In **Disruptions**, filter by proximity and check the affected street and direction. TfL reports refresh every five minutes and never block roads automatically.
-5. **Save trip** keeps the selected route in this browser. **Share & export** produces a link, a printable offline HTML report or GeoJSON. Links contain the places, snapped road nodes, closures and backup choice. They require the same street data version. Use the report to send a trip from a local installation.
+Open **Guide** in the top right for a walkthrough. On narrow screens look for the question mark. The first three steps open the relevant tool for you.
 
-The driving estimates use mapped speeds. Delays from live traffic, junctions and signals are excluded. Check TfL and current navigation guidance before travelling.
+1. Choose **London** or **Helsinki** beside the CityPulse logo. A city change opens that city's example. Save a trip before switching to keep it. **Central London** preserves access to trips saved in the original version.
+2. Select **New trip**. Type a landmark or street, use your location or select a point on the map for each end of the drive. The London search also accepts full UK postcodes. Both endpoints must be inside the same dashed boundary.
+3. In London, open **Disruptions**. The planner includes TfL reports within 250 m of your route. Select a report to check the named street and direction. Try **Heathrow Terminal 5 → Canary Wharf** to see a cross-city trip.
+4. In Helsinki, open **Traffic**. Select a speed reading to zoom to the station and see its measurement time. Where a sensor is close to your route and faces roughly the same way, choose **Preview avoiding this section** to test a detour. Check the amber section before applying it. **Helsinki Central Station → Helsinki Airport Station** is a useful example.
+5. **Test roads** ranks the effects of independent simulated closures. **Compare routes** lets you choose a backup. White shows your selected path and dashes show the normal route. **Undo** restores the previous trip.
+6. **Save trip** keeps a copy in this browser. **Share & export** creates a link, printable HTML report or GeoJSON. The link contains the place names, snapped points, closures and backup choice. It requires the same network version. For a trip on localhost use the report to share outside your device.
+
+## What the live data means
+
+![Helsinki airport journey with roadside measurements](docs/helsinki.png)
+
+| Source | Coverage and limitations |
+| --- | --- |
+| [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/road-traffic/lam/) | Helsinki region. Five-minute mean speeds in km/h, per direction. The browser checks every three minutes and excludes readings older than 15 minutes. Nearby means within 100 metres and roughly aligned within 30 degrees. Parallel roads can match. Zoom in for speed labels or select a dot. At a station with two directions the map shows the lower reading unless a direction is selected. |
+| [Transport for London](https://api.tfl.gov.uk/Road/all/Disruption) | London road reports refresh every five minutes. Works, incidents and reported closures are advisory. This feed does not include vehicle speeds. |
+| [TomTom Routing](https://developer.tomtom.com/routing-api/documentation/tomtom-maps/calculate-route) | Optional London drive check on the local server. Set `TOMTOM_API_KEY` in the server environment or ignored `.env.local` file and restart the server. **Check live drive** sends both snapped coordinates to TomTom only on request. It compares a separate traffic-aware drive with its free-flow time and shows average speed over that drive. Your selected path and simulated closures are not sent. The result expires after five minutes. |
+
+**The main trip time is a model estimate.** Sensor measurements apply to specific sites, not every road travelled. CityPulse does not extrapolate them to the entire journey. **Open drive in Google Maps** sends the two points to Google on click. Always check current navigation guidance before travelling.
 
 ## Run locally
 
-Use Node.js 22.18 or later and a browser with WebGL 2. On Windows, double-click **Start CityPulse.cmd**. The first run installs dependencies, builds the app and opens it on the loopback interface. To refresh an existing build after changing the source, run `npm run build`.
+Use Node.js 22.18 or later and a modern browser with WebGL 2 and DecompressionStream. On Windows, double-click **Start CityPulse.cmd**. The first run installs dependencies, builds the app and opens it on the loopback interface. To refresh an existing build after changing the source, run `npm run build`.
 
 For development on any platform, run
 
@@ -29,15 +42,15 @@ Open the local URL printed in the terminal. The base map, public data feeds and 
 
 ## Static hosting
 
-Run `npm run build:static` and serve the contents of `dist-static/` over HTTPS at the root of a site or a subdirectory. The app loads compressed road and place data, with JSON fallback for older browsers. Opening the HTML directly from disk will block data requests. Public deployments should review the usage conditions linked below.
+Run `npm run build:static` and serve the contents of `dist-static/` over HTTPS at the root of a site or a subdirectory. The app loads compressed road and place data, with a JSON fallback for Central London and Helsinki. Opening the HTML directly from disk will block data requests. Public deployments should review the usage conditions linked below.
 
-The static build includes the planner, disruption feed, closure tests, bridge comparisons, hospital access and exports. It disables the NVIDIA question box and provider requests. Keep the development and preview servers on loopback. A shared NVIDIA service would need authentication and per-user quotas.
+The static build includes the planner, disruption feed, closure tests, bridge comparisons, hospital access and exports. It disables the NVIDIA and TomTom integrations. Keep the development and preview servers on loopback. A shared NVIDIA service would need authentication and per-user quotas.
 
 ## Route analyst
 
 ![Comparing bridge closures and their effects on hospitals](docs/compare.png)
 
-Open **Analysis** or press **Ctrl K**. Choose a local tool, or ask a question if NVIDIA is configured. Only **Apply preview** changes the active trip. Follow-up questions use the selected preview until you leave the Analyst. You can copy a report or click a hospital to preview the drive to it.
+In London, open **Analysis** or press **Ctrl K**. Choose a local tool, or ask a question if NVIDIA is configured. Only **Apply preview** changes the active trip. Follow-up questions use the selected preview until you leave the Analyst. You can copy a report or click a hospital to preview the drive to it.
 
 - “Compare closing Westminster, Lambeth and Waterloo bridges one at a time.”
 - “What if Lambeth Bridge closes too? Which hospitals take longer to reach?”
@@ -59,11 +72,11 @@ The server requests structured JSON from [NVIDIA Nemotron 3.5 Lightning](https:/
 - **Closure preview** blocks a junction-to-junction section or an adjoining named stretch, including mapped parallel carriageways. The amber highlight shows the proposed extent. The scan groups identical detours, separates unreachable destinations and folds changes under ten seconds.
 - **Backup routes** are generated by excluding selected parts of the fastest route while keeping existing closures. The search filters out high-overlap and excessively long candidates. It can miss valid alternatives. Relative times in the options list compare against the fastest remaining route. The main trip summary compares against clear roads.
 - **Disruption matching** measures the distance from each TfL report to the nearest segment of the selected route. A closure preview is available when the reported street name matches a mapped street within 120 metres. Works nearby may affect a different road or direction.
-- **Hospital access** compares routes from the start pin to mapped hospital sites. In **Analysis**, choose **Compare all hospital sites** and filter to sites that become slower or unreachable.
+- **Hospital access** compares routes from the start pin to mapped hospital sites. In Helsinki use **Hospitals**. In London open **Analysis**, choose **Compare all hospital sites** and filter to sites that become slower or unreachable.
 
 ## Where the numbers come from
 
-The bundled OpenStreetMap snapshot covers approximately 11 by 9 km. See [data preparation](scripts/DATA.md) for the exact extent, processing assumptions and rebuild commands. Node coordinates use longitude then latitude. The map displays the study boundary as a dashed line at city scale.
+The London boundary spans approximately 47 by 32 km. Helsinki spans 26 by 23 km. Coverage is limited to roads in the extracts. See [data preparation](scripts/DATA.md) for the exact extent, processing assumptions and rebuild commands. Node coordinates use longitude then latitude. The map displays the study boundary as a dashed line at city scale.
 
 | Input | How it is used |
 | --- | --- |
@@ -84,16 +97,19 @@ npm test
 npm run build
 npm run test:browser
 npm run test:analyst
+npm run test:regions
 ```
 
-Set `LIVE_POSTCODE=1` to test a real postcode lookup. The default test uses a fixture for that request. The browser check uses locally installed Google Chrome and a production preview on port 4271. It exercises closure changes, persistence, export, the live feed when reachable, mobile layout and a simulated upstream outage. The analyst browser check uses a controlled model response by default. Set the environment variable `LIVE_NIM=1` to run its hospital question against the NVIDIA service. The model tests use the bundled streets together with small graphs for one-way travel, unreachable destinations and divided roads.
+Set `LIVE_POSTCODE=1` to test a real postcode lookup. The default test uses a fixture for that request. Set `LIVE_SPEEDS=1` to require current observations during the regional test. The browser check uses locally installed Google Chrome and a production preview on port 4271. It exercises closure changes, persistence, export, the live feed when reachable, mobile layout and a simulated upstream outage. The analyst browser check uses a controlled model response by default. Set the environment variable `LIVE_NIM=1` to run its hospital question against the NVIDIA service. The model tests use the bundled streets together with small graphs for one-way travel, unreachable destinations and divided roads.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived databases in `public/streets.json`, `public/places.json` and `public/water.json` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tiles by [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived databases in `public/london/`, `public/helsinki/`, `public/streets.json`, `public/places.json` and `public/water.json` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tiles by [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/).
 
 Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016. Geomni UK Map data © and database rights [2019]. See [TfL terms](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) and [registration guidance](https://api-portal.tfl.gov.uk/) before wider deployment.
 
 Postcode lookup uses [Postcodes.io](https://postcodes.io/) and the ONS Postcode Directory. Contains OS data © Crown copyright and database right and National Statistics data © Crown copyright and database right.
+
+Helsinki speed data © [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app filters the source data by area, age and direction and rounds km/h for display. London OSM extract from [Geofabrik](https://download.geofabrik.de/europe/united-kingdom/england/greater-london.html).
 
 Interface built with React, MapLibre GL JS, Lucide, Space Grotesk, Inter and IBM Plex Mono.

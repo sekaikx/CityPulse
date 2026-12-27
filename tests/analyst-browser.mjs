@@ -52,7 +52,7 @@ try {
         path: process.env.CAPTURE_DIR + "/" + name + ".png",
       });
   };
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(server.resolvedUrls.local[0] + "?area=central");
   await click("Analysis");
   await page.getByRole("heading", { name: "Route analyst" }).waitFor();
   await page.locator(".provider").filter({ hasText: "NVIDIA NIM" }).waitFor();

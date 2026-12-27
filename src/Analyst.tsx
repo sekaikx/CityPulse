@@ -95,6 +95,7 @@ export function useAnalyst(
     set(undefined);
   }
   useEffect(() => {
+    if(city.streets.bounds[0]>20)return;
     const ctrl = new AbortController();
     if (
       !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ||
@@ -365,7 +366,7 @@ export function AnalystPanel({
   function copySummary() {
     if (!stats || !draft) return;
     const text = [
-      "CityPulse · Central London",
+      "CityPulse · London",
       draft.start.name + " → " + draft.end.name,
       "Simulated closures · " + destinations,
       "Baseline · " + formatTrip(stats.before),
