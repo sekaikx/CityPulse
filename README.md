@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. The world monitor opens by default. **City routes** opens the existing London and Helsinki planner.
+Open the local address printed by Vite. The world monitor opens by default. **City routes** opens the existing London and Helsinki planner. **World affairs** opens news, commercial passage trends and market snapshots. The affairs feeds require the local server.
 
 ## Investigate a report
 
@@ -22,6 +22,12 @@ Open the local address printed by Vite. The world monitor opens by default. **Ci
 5. Select the plus on up to eight reports, then choose **Create brief**. Download the source list or request a short NVIDIA summary when configured. Verify the numbered references.
 
 The in-app Guide explains these steps. Watchlists and saved reports stay in local browser storage.
+
+## World affairs
+
+Open World affairs from the top navigation. Filter headlines by Conflict or Trade, search publishers and bookmark stories. Conflict tags use headline keywords and do not establish verified incidents. Select a passage on the Trade routes map or list to inspect daily transit counts and the prior median. Markets shows indices, individual stocks, commodities and currency snapshots with timestamps.
+
+News links come from BBC World, The Guardian and UN News RSS feeds. Transit estimates come from [IMF PortWatch](https://portwatch.imf.org/) using UN Global Platform and Kpler data. They are delayed and can be revised. The map marks approximate passage reference points and does not track ships. Quotes use Yahoo Finance chart endpoints and may be delayed or unavailable. Review provider terms before redistributing data. The static build cannot serve the affairs API, so use the local server for this view.
 
 ## Sources and limitations
 
@@ -49,7 +55,7 @@ npm run test:world
 npm run build:static
 ```
 
-Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all five feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
+Run `node tests/affairs-browser.mjs` with the dev server running to check the affairs view against live feeds. Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all five feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
 
 ## Software and data
 

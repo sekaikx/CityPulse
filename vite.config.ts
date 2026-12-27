@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { defineConfig } from "vite";
 import { driveMiddleware } from "./server/drivetime.ts";
+import { affairsMiddleware } from "./server/affairs.ts";
 import { briefMiddleware } from "./server/brief.ts";
 import { middleware } from "./server/nim.ts";
 export default defineConfig({
@@ -28,11 +29,13 @@ export default defineConfig({
         }
       },
       configureServer(server) {
+        server.middlewares.use(affairsMiddleware());
         server.middlewares.use(briefMiddleware());
         server.middlewares.use(driveMiddleware());
         server.middlewares.use(middleware());
       },
       configurePreviewServer(server) {
+        server.middlewares.use(affairsMiddleware());
         server.middlewares.use(briefMiddleware());
         server.middlewares.use(driveMiddleware());
         server.middlewares.use(middleware());

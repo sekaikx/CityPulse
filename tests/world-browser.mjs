@@ -120,7 +120,7 @@ try {
     .filter({ hasText: /0 of 5 feeds online/ })
     .waitFor();
   assert.match(await p.locator(".eventRow").first().innerText(), /Stale/);
-  await p.locator("nav a").click();
+  await p.locator('nav a[href="?area=london"]').click();
   await p.locator(".journeyTime").waitFor();
   assert.deepEqual(log, []);
   console.log("World monitor checks passed");

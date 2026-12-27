@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   Globe2,
+  Newspaper,
   Bookmark,
   Eye,
   Search,
@@ -607,6 +608,10 @@ function World() {
               )}
             </button>
           ))}
+          <a href="?view=affairs">
+            <Newspaper />
+            World affairs
+          </a>
           <a href="?area=london">
             <Route />
             City routes
