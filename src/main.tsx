@@ -637,10 +637,10 @@ function App({ city }: { city: City }) {
   return (
     <div className="shell">
       <header>
-        <div className="brand">
+        <a className="brand" href="./" title="World monitor">
           <img src="./mark.svg" alt="" />
           CityPulse
-        </div>
+        </a>
         <Region />
         <nav>
           {nav.map(([name, Icon, label]) => (

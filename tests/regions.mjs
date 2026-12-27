@@ -47,7 +47,7 @@ try {
         },
       });
     });
-  await p.goto(root);
+  await p.goto(root+"?area=london");
   await p.locator(".journeyTime").waitFor();
   await p.locator(".live:not(.pending)").waitFor();
   console.log("London", (await p.locator("article").innerText()).slice(0, 330));

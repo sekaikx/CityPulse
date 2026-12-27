@@ -37,6 +37,7 @@ export function Region() {
           location.href = location.pathname + "?area=" + e.target.value;
         }}
       >
+        <option value="world">World monitor</option>
         <option value="london">London</option>
         <option value="helsinki">Helsinki</option>
         <option value="central">Central London</option>
