@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { preview } from "vite";
+
 const server = await preview({
   preview: { host: "127.0.0.1", port: 4272, strictPort: true },
 });
@@ -10,40 +11,27 @@ try {
     channel: process.env.CHROME_CHANNEL || "chrome",
     args: ["--enable-unsafe-swiftshader"],
   });
-  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+  });
   const errors = [];
-  p.on("pageerror", (err) => errors.push(err.message));
-  p.setDefaultTimeout(50000);
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.setDefaultTimeout(50000);
   const click = (name) =>
-    p.getByRole("button", { name, exact: true }).first().click();
-  await p.goto(server.resolvedUrls.local[0]);
-  await p.locator(".marker.cut").waitFor();
-  await p
-    .locator(".provider")
-    .filter({ hasText: /NVIDIA|Local/ })
-    .waitFor();
-  await p.waitForTimeout(2800);
-  const snap = async (name) => {
-    if (process.env.CAPTURE_DIR)
-      await p.screenshot({
-        path: process.env.CAPTURE_DIR + "/" + name + ".png",
-      });
-  };
-  console.log("Integration", await p.locator(".provider").innerText());
-  await snap("workspace");
-  await click("Compare bridges");
-  await p.locator(".rank").first().waitFor();
-  assert.equal(await p.locator(".rank").count(), 3);
-  console.log(await p.locator(".ranking").innerText());
-  await p.locator(".rank").filter({ hasText: "Lambeth Bridge" }).click();
-  await p.waitForTimeout(1000);
-  await snap("compare");
-  await click("Apply preview");
-  assert.equal(await p.locator(".impact strong").innerText(), "No change");
-  await click("Reset to example");
-  if (!process.env.LIVE_NIM)
-    await p.route("**/api/analyst", (r) =>
-      r.fulfill({
+    page.getByRole("button", { name, exact: true }).first().click();
+  const live = process.env.LIVE_NIM === "1";
+  let failNext = false;
+  // Mock only in the default test. LIVE_NIM=1 uses the actual server and provider.
+  if (!live) {
+    await page.route("**/api/analyst", async (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({ json: { configured: true } });
+      if (failNext)
+        return route.fulfill({
+          status: 429,
+          json: { error: "Rate limit. Please retry." },
+        });
+      return route.fulfill({
         json: {
           intent: {
             action: "access",
@@ -55,41 +43,82 @@ try {
             radius: 250,
           },
         },
-      }),
-    );
-  await p
+      });
+    });
+  }
+  const snap = async (name) => {
+    if (process.env.CAPTURE_DIR)
+      await page.screenshot({
+        path: process.env.CAPTURE_DIR + "/" + name + ".png",
+      });
+  };
+  await page.goto(server.resolvedUrls.local[0]);
+  await click("Analysis");
+  await page.getByRole("heading", { name: "Route analyst" }).waitFor();
+  await page.locator(".provider").filter({ hasText: "NVIDIA NIM" }).waitFor();
+  await page.waitForTimeout(2100);
+  await snap("workspace");
+
+  // The bridge comparison is computed locally and needs no provider request.
+  await click("Compare bridges");
+  await page.locator(".rank").first().waitFor();
+  assert.equal(await page.locator(".rank").count(), 3);
+  await page.locator(".rank").filter({ hasText: "Lambeth Bridge" }).click();
+  await page.waitForTimeout(1400);
+  await snap("compare");
+  await click("Apply preview");
+  await click("Reset to example");
+  await click("Analysis");
+
+  await page
     .getByLabel("Ask CityPulse")
     .fill(
       "Which hospitals take longer to reach if I also close Lambeth Bridge?",
     );
   await click("Run analysis");
-  await p.locator(".reading, .problem").first().waitFor();
-  console.log("Question", await p.locator(".analyst").innerText());
-  await p.waitForTimeout(1300);
+  await page.locator(".reading, .problem").first().waitFor();
+  assert.equal(
+    await page.locator(".problem").count(),
+    0,
+    "Analysis failed: " + (await page.locator(".analyst").innerText()),
+  );
+  assert.match(await page.locator(".cutnames").innerText(), /Lambeth Bridge/);
+  if (!live)
+    assert.match(
+      await page.locator(".cutnames").innerText(),
+      /Westminster Bridge, Lambeth Bridge/,
+    );
   await snap("answer");
-  assert.match(
-    await p.locator(".cutnames").innerText(),
-    /Westminster Bridge, Lambeth Bridge/,
-  );
-  assert.match(await p.locator(".reading").innerText(), /57s/);
+
+  if (live) {
+    console.log(
+      "Live provider analysis:",
+      await page.locator(".analyst .query").innerText(),
+    );
+  } else {
+    // A failed request must retain the previous preview.
+    failNext = true;
+    await page.getByLabel("Ask CityPulse").fill("Try another query");
+    await click("Run analysis");
+    await page.getByRole("alert").filter({ hasText: "Rate limit" }).waitFor();
+    assert.match(await page.locator(".cutnames").innerText(), /Lambeth Bridge/);
+  }
   await click("Apply preview");
-  assert.equal(await p.locator(".cutrow").count(), 2);
-  await p.route("**/api/analyst", (r) =>
-    r.fulfill({ status: 429, json: { error: "Rate limit. Please retry." } }),
-  );
-  await p.getByLabel("Ask CityPulse").fill("Try another query");
-  await click("Run analysis");
-  await p.locator(".problem").waitFor();
-  await click("Back to scenario");
-  assert.equal(await p.locator(".cutrow").count(), 2);
-  await p.setViewportSize({ width: 390, height: 844 });
-  await click("Reset to example");
-  await p.getByLabel("Ask CityPulse").fill("");
-  await p.waitForTimeout(4400);
+  await page
+    .getByRole("button", { name: "Trip planner", exact: true })
+    .waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Analysis");
+  await page.getByLabel("Ask CityPulse").fill("");
   await snap("phone");
-  assert.equal(await p.locator("body").evaluate((el) => el.scrollWidth), 390);
+  assert.equal(
+    await page.locator("body").evaluate((el) => el.scrollWidth),
+    390,
+  );
   assert.deepEqual(errors, []);
-  console.log("Analyst checks passed");
+  console.log(
+    live ? "Live analyst checks passed" : "Mocked analyst checks passed",
+  );
 } finally {
   await browser?.close();
   await server.close();

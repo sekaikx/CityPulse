@@ -1,8 +1,18 @@
 # CityPulse
 
-Ask a question about a trip, compare individual bridge closures, inspect road disruptions and test how a street closure changes driving routes in central London. The example trip runs from London Victoria to London Waterloo. Close Westminster Bridge and compare the detour across Lambeth Bridge.
+**Which road closure would change your journey most?** CityPulse compares driving routes in central London, checks nearby Transport for London reports and tests detours on an OpenStreetMap road network.
 
-![CityPulse showing the Victoria to Waterloo detour across Lambeth Bridge](docs/london.png)
+![Victoria to Waterloo, via Lambeth Bridge with Westminster Bridge closed](docs/london.png)
+
+## Try it in a minute
+
+1. Open the example trip from Victoria to Waterloo. The dashed route crosses Westminster Bridge. Closing it moves the drive to Lambeth Bridge, adding about a minute and 532 metres in the model.
+2. Select **Test roads**. The scan tries up to 24 named stretches of the fastest remaining route, one at a time. Select **Lambeth Bridge** to see what a second closure would do. Preview the change, apply it or go back. **Undo** restores the last trip.
+3. Select **New trip**. Search by place, street or full UK postcode, use your location or pick two points on the map. Both points must be within the central London boundary. A new trip starts with clear roads.
+4. Select **Compare routes** to see up to two backups. Choose one to update the map and the list of reports within 250 metres. In **Disruptions**, filter by proximity and check the affected street and direction. TfL reports refresh every five minutes and never block roads automatically.
+5. **Save trip** keeps the selected route in this browser. **Share & export** produces a link, a printable offline HTML report or GeoJSON. Links contain the places, snapped road nodes, closures and backup choice. They require the same street data version. Use the report to send a trip from a local installation.
+
+The driving estimates use mapped speeds. Delays from live traffic, junctions and signals are excluded. Check TfL and current navigation guidance before travelling.
 
 ## Run locally
 
@@ -17,11 +27,17 @@ npm run dev
 
 Open the local URL printed in the terminal. The base map, public data feeds and local quick tools work without a key.
 
+## Static hosting
+
+Run `npm run build:static` and serve the contents of `dist-static/` over HTTPS at the root of a site or a subdirectory. The app loads compressed road and place data, with JSON fallback for older browsers. Opening the HTML directly from disk will block data requests. Public deployments should review the usage conditions linked below.
+
+The static build includes the planner, disruption feed, closure tests, bridge comparisons, hospital access and exports. It disables the NVIDIA question box and provider requests. Keep the development and preview servers on loopback. A shared NVIDIA service would need authentication and per-user quotas.
+
 ## Route analyst
 
 ![Comparing bridge closures and their effects on hospitals](docs/compare.png)
 
-Press **Ctrl K** and ask a question. Only **Apply preview** changes the active trip. Follow-up questions use the selected preview until you leave the Analyst. You can copy a report or click a hospital to preview the drive to it.
+Open **Analysis** or press **Ctrl K**. Choose a local tool, or ask a question if NVIDIA is configured. Only **Apply preview** changes the active trip. Follow-up questions use the selected preview until you leave the Analyst. You can copy a report or click a hospital to preview the drive to it.
 
 - “Compare closing Westminster, Lambeth and Waterloo bridges one at a time.”
 - “What if Lambeth Bridge closes too? Which hospitals take longer to reach?”
@@ -38,14 +54,12 @@ The local Vite server handles both development and preview requests. Serving the
 
 The server requests structured JSON from [NVIDIA Nemotron 3.5 Lightning](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b). It accepts only a small set of operations, up to six named closure candidates and report distances of 10 to 5,000 metres. Road names are checked against the local index. The model cannot provide measurements, invoke arbitrary code or modify saved trips. It can still misunderstand a request. Verify the names and segments shown in the preview.
 
-## Test a change
+## How the comparisons work
 
-1. Click **Clear all** to restore the baseline. Choose A and B from the local street and place index or select points on the map.
-2. Choose **Add closure** and search for a bridge, or click a street. Check the amber preview. The default street section extends between junctions. The named stretch option follows adjoining same-name sections including nearby parallel carriageways. Confirm the closure to recalculate.
-3. Inspect the dashed baseline and cyan scenario. Compare the distance, free-flow time and ordered street lists. Multiple closures can be applied together.
-4. **Access** compares modelled journeys from A to hospital sites. Filter to slower or disconnected destinations. Select a site to inspect its route.
-5. **Disruptions** shows active TfL reports inside the study boundary. Open a report to review its direction and any streets reported closed. The preview searches for the named street within 120 metres. If it can't find one, select the relevant road yourself. The report never changes the routing network automatically.
-6. **Save scenario** stores trips in this browser for this origin and network snapshot. **Export** downloads GeoJSON with route shapes, metrics, endpoints, excluded segments and the data timestamp. Use the reset arrow to restore the example.
+- **Closure preview** blocks a junction-to-junction section or an adjoining named stretch, including mapped parallel carriageways. The amber highlight shows the proposed extent. The scan groups identical detours, separates unreachable destinations and folds changes under ten seconds.
+- **Backup routes** are generated by excluding selected parts of the fastest route while keeping existing closures. The search filters out high-overlap and excessively long candidates. It can miss valid alternatives. Relative times in the options list compare against the fastest remaining route. The main trip summary compares against clear roads.
+- **Disruption matching** measures the distance from each TfL report to the nearest segment of the selected route. A closure preview is available when the reported street name matches a mapped street within 120 metres. Works nearby may affect a different road or direction.
+- **Hospital access** compares routes from the start pin to mapped hospital sites. In **Analysis**, choose **Compare all hospital sites** and filter to sites that become slower or unreachable.
 
 ## Where the numbers come from
 
@@ -61,7 +75,7 @@ The bundled OpenStreetMap snapshot covers approximately 11 by 9 km. See [data pr
 
 **Limits.** This is a planning comparison. Times exclude live congestion, traffic lights and junction delays. Conditional access rules, node barriers and turn restrictions are incomplete or absent. A closure removes every direction represented by the selected segments. A hospital marker may be far from an entrance and does not indicate capacity, an emergency department or availability. A route marked unreachable may have an alternative outside the study boundary. Do not use for navigation, dispatch or emergency decisions.
 
-Route selection and calculation stay in the browser. OpenFreeMap receives tile and label requests for the viewed area. TfL receives the same road disruption request regardless of the chosen trip. Submitting a typed question sends the question, current endpoint names and closure names to NVIDIA via the local server. Neither the map database nor your saved scenarios are uploaded. There is no application account, remote scenario storage or analytics.
+The browser calculates routes locally. Geolocation requires a user action. A submitted postcode goes to [Postcodes.io](https://postcodes.io/). OpenFreeMap receives tile and label requests for the viewed area. TfL receives the same road disruption request regardless of the chosen trip. Submitting a typed question sends the question, current endpoint names and closure names to NVIDIA via the local server. Neither the map database nor your saved trips are uploaded. There is no application account, remote scenario storage or analytics.
 
 ## Verify
 
@@ -72,12 +86,14 @@ npm run test:browser
 npm run test:analyst
 ```
 
-The browser check uses locally installed Google Chrome and a production preview on port 4271. It exercises closure changes, persistence, export, the live feed when reachable, mobile layout and a simulated upstream outage. The analyst browser check uses a controlled model response by default. Set the environment variable `LIVE_NIM=1` to run its hospital question against the NVIDIA service. The model tests use the bundled streets together with small graphs for one-way travel, unreachable destinations and divided roads.
+Set `LIVE_POSTCODE=1` to test a real postcode lookup. The default test uses a fixture for that request. The browser check uses locally installed Google Chrome and a production preview on port 4271. It exercises closure changes, persistence, export, the live feed when reachable, mobile layout and a simulated upstream outage. The analyst browser check uses a controlled model response by default. Set the environment variable `LIVE_NIM=1` to run its hospital question against the NVIDIA service. The model tests use the bundled streets together with small graphs for one-way travel, unreachable destinations and divided roads.
 
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived databases in `public/streets.json`, `public/places.json` and `public/water.json` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tiles by [OpenFreeMap](https://openfreemap.org/) and © [OpenMapTiles](https://openmaptiles.org/).
 
 Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016. Geomni UK Map data © and database rights [2019]. See [TfL terms](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service) and [registration guidance](https://api-portal.tfl.gov.uk/) before wider deployment.
+
+Postcode lookup uses [Postcodes.io](https://postcodes.io/) and the ONS Postcode Directory. Contains OS data © Crown copyright and database right and National Statistics data © Crown copyright and database right.
 
 Interface built with React, MapLibre GL JS, Lucide, Space Grotesk, Inter and IBM Plex Mono.

@@ -1,0 +1,840 @@
+:root {
+  --side: #121214;
+  --line: #333337;
+  --field: #1b1b1f;
+  --muted: #aaaab2;
+  --bright: #fff;
+  --red: #ff8066;
+}
+header {
+  height: 62px;
+  gap: clamp(32px, 6vw, 100px);
+}
+.brand {
+  letter-spacing: -1.2px;
+}
+nav {
+  gap: clamp(20px, 2.2vw, 40px);
+}
+nav button {
+  font-size: 14px;
+}
+aside {
+  width: clamp(370px, 29vw, 426px);
+  --pad: 23px;
+}
+article {
+  padding-block: 22px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #434348 transparent;
+}
+article > div:not(.saved) {
+  min-width: 0;
+}
+.plannerTitle {
+  margin-bottom: 18px;
+}
+.plannerTitle h2 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.newTrip,
+.back,
+.plannerNote button,
+.editRow button {
+  font-size: 12px;
+  font-weight: 500;
+  gap: 5px;
+}
+.newTrip {
+  border: 1px solid #46464a;
+  background: #202023;
+  color: #f6f6f7;
+  border-radius: 5px;
+  padding: 8px 11px;
+}
+.newTrip:hover,
+.swap:hover,
+.itineraryActions .secondary:hover {
+  background: #343438;
+}
+.newTrip svg,
+.plannerNote svg,
+.editRow svg,
+.back svg,
+.sectionHeading svg {
+  width: 15px;
+  height: 15px;
+}
+.stops {
+  display: grid;
+  position: relative;
+  background: #1b1b1e;
+  border: 1px solid #38383d;
+  border-radius: 7px;
+}
+.stop {
+  height: 58px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  padding: 0 45px 0 14px;
+  position: relative;
+  z-index: 1;
+}
+.stop:hover {
+  background: #ffffff07;
+}
+.stop span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.stop small {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.stop b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 550;
+  font-size: 14px;
+}
+.stop i {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #d9d9dc;
+  font: 500 12px var(--mono);
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.stop.end i {
+  border-radius: 3px;
+  background: #f2f2f3;
+  color: #121215;
+}
+.stops:before {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 43px;
+  height: 30px;
+  border-left: 2px dotted #77777d;
+}
+.stops:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 47px;
+  right: 56px;
+  border-top: 1px solid #36363a;
+}
+.swap {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #48484d;
+  border-radius: 50%;
+  background: #27272b;
+}
+.swap svg {
+  width: 16px;
+}
+.sectionHeading {
+  margin: 23px 0 10px;
+}
+.planner h3,
+.tripReports h3 {
+  font: 600 15px "Inter Variable";
+  letter-spacing: -0.3px;
+}
+.sectionHeading .text {
+  color: #e5e5e7;
+}
+.planner .cutrow {
+  min-height: 42px;
+  border-radius: 5px;
+  margin-bottom: 6px;
+  background: #291d1d;
+  border-color: #5d3631;
+}
+.planner .cutrow > svg {
+  width: 16px;
+}
+.planner .cutrow button:not(.ic) {
+  font-size: 13px;
+  min-height: 40px;
+}
+.editRow {
+  margin: 8px 0 0;
+  min-height: 20px;
+}
+.editRow small {
+  font-size: 11px;
+}
+.editRow > div {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+}
+.emptyCuts {
+  width: 100%;
+  padding: 12px;
+  background: #1c1c20;
+  justify-content: space-between;
+  font-size: 13px;
+  border: 1px dashed #424248;
+  border-radius: 5px;
+}
+.emptyCuts:hover {
+  border-color: #ccc;
+}
+.verdict {
+  margin-top: 18px;
+  border-block: 1px solid var(--line);
+  padding: 19px 0 20px;
+}
+.verdict .row:first-child {
+  font: 12px var(--mono);
+  color: #dedee1;
+}
+.verdict .row:first-child small {
+  font: 500 13px "Inter Variable";
+  color: #cccdd2;
+}
+.journeyTime {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 5px 0 7px;
+}
+.journeyTime strong {
+  font: 550 38px/1.15 var(--display);
+  letter-spacing: -1.9px;
+}
+.journeyTime b {
+  font: 12px var(--mono);
+  color: #ffac95;
+  background: #37201b;
+  border: 1px solid #5e3228;
+  padding: 4px 7px;
+  border-radius: 4px;
+}
+.verdict h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 550;
+}
+.verdict p {
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+.itineraryActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  scroll-margin-top: 8px;
+}
+.itineraryActions button {
+  padding: 0 12px;
+  min-height: 42px;
+  border-radius: 5px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.tripReports {
+  padding-top: 20px;
+}
+.tripReports .row {
+  margin-bottom: 10px;
+}
+.tripReports .row small {
+  font-size: 11px;
+}
+.tripReports .entry {
+  border: none;
+  gap: 10px;
+  padding: 8px 0;
+}
+.tripReports .entry b {
+  font-size: 13px;
+}
+.tripReports .entry small {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.steps {
+  margin: 15px 0;
+}
+.steps summary {
+  padding: 8px 0;
+}
+.steps button,
+.outcome button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 9px 0;
+  font-size: 13px;
+  gap: 9px;
+}
+.steps button:hover,
+.outcome button:hover {
+  background: #252529;
+}
+.steps button small {
+  white-space: nowrap;
+}
+.plannerNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  gap: 14px;
+  color: var(--muted);
+}
+.plannerNote button {
+  font-size: 11px;
+  margin: 0;
+}
+footer {
+  padding: 15px var(--pad);
+  background: #101012;
+}
+footer .secondary {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  background: #1e1e21;
+  border-color: #35353a;
+  border-radius: 5px;
+}
+.back {
+  color: #bbbcc1;
+  margin-bottom: 21px;
+}
+.finder .find {
+  height: 46px;
+  margin: 16px 0 12px;
+}
+.pickHint {
+  font-size: 12px;
+  color: #b8b8be;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pickHint svg {
+  width: 14px;
+}
+.useLocation,
+.accessLink {
+  display: flex;
+  width: 100%;
+  padding: 13px 0;
+  color: #eeeeef;
+  font-size: 13px;
+  font-weight: 500;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.useLocation {
+  margin: 10px 0;
+}
+.useLocation:hover,
+.accessLink:hover {
+  background: #252529;
+}
+.minorTitle {
+  font-weight: 550;
+  font-size: 13px;
+  margin: 20px 0 8px;
+}
+.finder .results {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.finder .results button {
+  gap: 12px;
+  padding: 13px 9px;
+  font-size: 14px;
+  border-radius: 4px;
+  border-bottom: 1px solid #242427;
+}
+.results .highlight,
+.results button:hover {
+  background: #29292e;
+}
+.results button span {
+  flex: 1;
+}
+.finder .results button small {
+  font-size: 11px;
+  text-transform: capitalize;
+}
+.cutHeading {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--gold);
+  font-size: 16px;
+  font-weight: 550;
+  margin: 20px 0;
+}
+.choice,
+.switcher {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid #424246;
+  border-radius: 6px;
+  background: #131315f7;
+}
+.choice button,
+.switcher button {
+  font-size: 12px;
+  flex: 1;
+  padding: 9px 13px;
+  white-space: nowrap;
+  border-radius: 3px;
+  color: #bdbdc3;
+  font-weight: 550;
+}
+.choice button[aria-pressed="true"],
+.switcher button[aria-pressed="true"] {
+  background: #f4f4f5;
+  color: #111113;
+}
+.switcher {
+  position: absolute;
+  left: 50%;
+  top: 19px;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 16px #0004;
+}
+.switcher button {
+  min-width: 66px;
+  padding: 8px 12px;
+}
+.previewResult {
+  margin: 22px 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+}
+.previewResult h3 {
+  font-size: 24px;
+  margin: 7px 0;
+}
+.previewPanel .primary,
+.previewPanel .cancel {
+  width: 100%;
+  min-height: 44px;
+}
+.scan h2,
+.finder h2,
+.previewPanel h2 {
+  line-height: 1.2;
+}
+.scan progress {
+  width: 100%;
+  accent-color: #eee;
+  height: 5px;
+  margin: 9px 0 18px;
+}
+.outcome {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.outcome small {
+  display: block;
+  margin: 6px 0;
+}
+.outcome strong {
+  font: 13px var(--mono);
+  color: #ffaf96;
+}
+.outcome > b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.outcome > b svg {
+  color: var(--gold);
+}
+.options {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.options button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px 12px;
+  margin: 9px 0;
+  background: #19191c;
+  border: 1px solid #343438;
+  border-radius: 6px;
+}
+.options button:hover {
+  background: #242428;
+}
+.options button[aria-pressed="true"] {
+  border-color: #eee;
+  background: #242427;
+}
+.options .row {
+  font-size: 13px;
+  margin-bottom: 7px;
+  min-height: 18px;
+}
+.options .row:first-child span {
+  font: 12px var(--mono);
+}
+.options small {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.pinMenu .entry {
+  padding: 16px 0;
+}
+.commandWrap {
+  padding: 0;
+  border-top: 0;
+  background: none;
+}
+.command {
+  display: flex;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+}
+.command kbd,
+.command .terminal {
+  display: none;
+}
+.command input {
+  font-size: 13px;
+}
+.shortcuts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shortcuts button {
+  padding: 8px;
+  font-size: 11px;
+  border: 1px solid #414146;
+  border-radius: 4px;
+}
+.shortcuts .provider {
+  font-size: 10px;
+  display: flex;
+}
+.accessLink {
+  margin: 12px 0 18px;
+  border-block: 1px solid var(--line);
+}
+.accessLink svg:last-child {
+  margin-left: auto;
+}
+.map .marker.timePin {
+  height: auto;
+  width: auto;
+  white-space: nowrap;
+  font: 600 12px var(--display);
+  background: #f9f9fa;
+  color: #101012;
+  padding: 5px 9px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  box-shadow: 0 3px 10px #0007;
+  translate: 0 -24px;
+}
+.map .marker.timePin:before {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  background: #f9f9fa;
+  left: calc(50% - 4px);
+  transform: rotate(45deg);
+}
+.map .marker.pendingCut {
+  color: var(--gold);
+  border-color: currentColor;
+  background: #302311;
+  font-size: 24px;
+}
+.map .marker.chosenPoint {
+  box-shadow: 0 0 0 8px #eee3;
+  border-color: white;
+  background: #151517;
+}
+.map .marker.cut:after,
+.map .marker.start:after,
+.map .marker.end:after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.region span {
+  color: #bbb;
+}
+.legend {
+  bottom: 38px;
+}
+@media (max-height: 815px) and (min-width: 801px) {
+  article {
+    padding-block: 15px;
+  }
+  .plannerTitle {
+    margin-bottom: 11px;
+  }
+  .stop {
+    height: 50px;
+  }
+  .stops:before {
+    top: 39px;
+    height: 22px;
+  }
+  .sectionHeading {
+    margin-top: 16px;
+  }
+  .verdict {
+    margin-top: 12px;
+    padding: 13px 0;
+  }
+  .journeyTime strong {
+    font-size: 33px;
+  }
+  .itineraryActions {
+    margin-top: 12px;
+  }
+  .tripReports {
+    padding-top: 14px;
+  }
+  .planner .cutrow {
+    min-height: 36px;
+  }
+  .planner .cutrow button:not(.ic) {
+    min-height: 36px;
+  }
+  footer {
+    padding-block: 11px;
+  }
+}
+@media (max-width: 1160px) {
+  header {
+    gap: 32px;
+  }
+  .switcher {
+    left: 21px;
+    top: 18px;
+    transform: none;
+  }
+  .mapTop .region {
+    display: none;
+  }
+  .legend {
+    font-size: 10px;
+  }
+}
+@media (max-width: 950px) {
+  nav {
+    gap: 16px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  aside {
+    width: 350px;
+    --pad: 16px;
+  }
+  .legend {
+    display: none;
+  }
+  .itineraryActions button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    height: 91px;
+    gap: 0;
+  }
+  .mapTop .region,
+  .map .marker.timePin {
+    display: none;
+  }
+  .switcher {
+    left: 10px;
+    top: 10px;
+    padding: 3px;
+  }
+  .switcher button {
+    min-width: 51px;
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+  nav {
+    gap: 6px;
+  }
+  nav button {
+    font-size: 12px;
+  }
+  aside {
+    width: 100%;
+    height: 53%;
+    --pad: 16px;
+  }
+  .toggle {
+    min-height: 27px;
+    font-size: 11px;
+  }
+  article {
+    padding-block: 0 12px;
+  }
+  .plannerTitle {
+    margin-bottom: 10px;
+  }
+  .plannerTitle h2 {
+    font-size: 19px;
+  }
+  .newTrip {
+    padding: 6px 10px;
+  }
+  .stop {
+    height: 44px;
+    gap: 11px;
+    padding-left: 10px;
+  }
+  .stops:before {
+    top: 34px;
+    height: 20px;
+    left: 19px;
+  }
+  .stops:after {
+    left: 41px;
+  }
+  .stop span {
+    gap: 0;
+  }
+  .stop small {
+    font-size: 10px;
+  }
+  .stop b {
+    font-size: 13px;
+  }
+  .sectionHeading {
+    margin: 12px 0 7px;
+  }
+  .planner .cutrow,
+  .planner .cutrow button:not(.ic) {
+    min-height: 35px;
+  }
+  .editRow {
+    margin-top: 3px;
+  }
+  .verdict {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+  .journeyTime {
+    margin: 4px 0;
+  }
+  .journeyTime strong {
+    font-size: 29px;
+  }
+  .verdict h3 {
+    font-size: 14px;
+  }
+  .itineraryActions {
+    margin-top: 10px;
+  }
+  footer {
+    padding: 9px 16px;
+  }
+  footer .secondary {
+    min-height: 35px;
+  }
+  .mapTools > button:last-child {
+    display: flex;
+  }
+  .finder .find input,
+  .command input {
+    font-size: 16px;
+  }
+  .map .maplibregl-ctrl-scale {
+    display: none;
+  }
+  .prompt {
+    top: auto;
+    bottom: 23px;
+  }
+  .saved .entry {
+    font-size: 13px;
+  }
+  .legend {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  nav button {
+    font-size: 11px;
+  }
+  nav i {
+    display: none;
+  }
+  .itineraryActions button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
+
+.mobileActions {
+  display: none;
+}
+@media (max-width: 800px) {
+  .desktopActions {
+    display: none;
+  }
+  .mobileActions {
+    display: flex;
+    margin-top: 14px;
+    padding-inline: 0;
+  }
+  aside {
+    height: 58%;
+  }
+  .itineraryActions button {
+    min-height: 40px;
+  }
+  .verdict {
+    padding-bottom: 12px;
+  }
+  .verdict p {
+    margin: 4px 0;
+  }
+}
+
+.reportDetail .routeDistance {
+  border-left: 2px solid #eee;
+  padding: 9px 12px;
+  background: #212124;
+}
+.reportDetail .routeDistance b {
+  color: white;
+}

@@ -223,8 +223,9 @@ export function center(c: City, cut: Closure): Point {
     Math.hypot(a[0] - x, a[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? a : b,
   );
 }
-export function geojson(c: City, p: Plan) {
-  const { before, after, banned } = analyze(c, p);
+export function geojson(c: City, p: Plan, option?: Trip) {
+  const { before, after: fastest, banned } = analyze(c, p);
+  const after = option || fastest;
   const features = [before, after].flatMap((t, i) =>
     !t || t.points.length < 2
       ? []
@@ -232,7 +233,7 @@ export function geojson(c: City, p: Plan) {
           {
             type: "Feature",
             properties: {
-              scenario: i ? "with closures" : "baseline",
+              scenario: i ? (option ? "backup" : "with closures") : "baseline",
               meters: t.meters,
               freeFlowSeconds: t.seconds,
             },

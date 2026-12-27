@@ -96,13 +96,19 @@ export function useAnalyst(
   }
   useEffect(() => {
     const ctrl = new AbortController();
-    fetch("/api/analyst", {
-      headers: { "X-CityPulse": "1" },
-      signal: ctrl.signal,
-    })
-      .then((x) => x.json())
-      .then((x) => configure(!!x.configured))
-      .catch(() => configure(false));
+    if (
+      !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ||
+      import.meta.env.MODE === "static"
+    )
+      configure(false);
+    else
+      fetch("/api/analyst", {
+        headers: { "X-CityPulse": "1" },
+        signal: ctrl.signal,
+      })
+        .then((x) => x.json())
+        .then((x) => configure(!!x.configured))
+        .catch(() => configure(false));
     const key = (e: KeyboardEvent) => {
       if (
         (e.metaKey || e.ctrlKey) &&
@@ -110,7 +116,8 @@ export function useAnalyst(
         !document.querySelector("dialog[open]")
       ) {
         e.preventDefault();
-        field.current?.focus();
+        open();
+        setTimeout(() => field.current?.focus(), 50);
       }
     };
     window.addEventListener("keydown", key);
@@ -220,61 +227,64 @@ type Analyst = ReturnType<typeof useAnalyst>;
 export function Command({ a, show }: { a: Analyst; show: () => void }) {
   return (
     <div className="commandWrap">
-      <form
-        className="command"
-        onSubmit={(e) => {
-          e.preventDefault();
-          a.ask(a.question);
-        }}
-      >
-        <button
-          type="button"
-          title="Analyst tools and examples"
-          className="terminal"
-          onClick={show}
+      {a.available && (
+        <form
+          className="command"
+          onSubmit={(e) => {
+            e.preventDefault();
+            a.ask(a.question);
+          }}
         >
-          <SquareTerminal /> <span>Analyst</span>
-        </button>
-        <input
-          ref={a.field}
-          maxLength={600}
-          disabled={a.busy}
-          aria-label="Ask CityPulse"
-          value={a.question}
-          onChange={(e) => a.write(e.target.value)}
-          placeholder={
-            a.busy
-              ? "Interpreting request…"
-              : a.draft
-                ? "Ask about this preview…"
-                : "Ask about routes, closures or nearby incidents…"
-          }
-        />
-        {!a.question && !a.busy && <kbd>Ctrl K</kbd>}
-        <button
-          className="send"
-          type={a.busy ? "button" : "submit"}
-          key={String(a.busy)}
-          onClick={a.busy ? a.stop : undefined}
-          title={a.busy ? "Stop" : "Run analysis"}
-          aria-label={a.busy ? "Stop" : "Run analysis"}
-          disabled={!a.busy && !a.question.trim()}
-        >
-          {a.busy ? <X /> : <ArrowUp />}
-        </button>
-      </form>
-      <div className="shortcuts">
-        {presets.map((p) => (
           <button
-            key={p.label}
-            title={p.text}
-            disabled={a.busy}
-            onClick={() => a.ask(p.text, p.intent)}
+            type="button"
+            title="Analyst tools and examples"
+            className="terminal"
+            onClick={show}
           >
-            <p.icon />
-            {p.label}
+            <SquareTerminal /> <span>Analyst</span>
           </button>
-        ))}
+          <input
+            ref={a.field}
+            maxLength={600}
+            disabled={a.busy}
+            aria-label="Ask CityPulse"
+            value={a.question}
+            onChange={(e) => a.write(e.target.value)}
+            placeholder={
+              a.busy
+                ? "Interpreting request…"
+                : a.draft
+                  ? "Ask about this preview…"
+                  : "Ask about routes, closures or nearby incidents…"
+            }
+          />
+          {!a.question && !a.busy && <kbd>Ctrl K</kbd>}
+          <button
+            className="send"
+            type={a.busy ? "button" : "submit"}
+            key={String(a.busy)}
+            onClick={a.busy ? a.stop : undefined}
+            title={a.busy ? "Stop" : "Run analysis"}
+            aria-label={a.busy ? "Stop" : "Run analysis"}
+            disabled={!a.busy && !a.question.trim()}
+          >
+            {a.busy ? <X /> : <ArrowUp />}
+          </button>
+        </form>
+      )}
+      <div className="shortcuts">
+        {a.answer &&
+          presets.map((p) => (
+            <button
+              key={p.label}
+              title={p.text}
+              disabled={a.busy}
+              onClick={() => a.ask(p.text, p.intent)}
+            >
+              <p.icon />
+              {p.label}
+            </button>
+          ))}
         <span className="provider">
           {a.available === null
             ? "Checking…"
@@ -416,12 +426,15 @@ export function AnalystPanel({
       {!answer && !a.busy && (
         <>
           <p>
-            Type a question below the map or run a local comparison. Changes
-            stay in preview until you apply them.
+            {a.available
+              ? "Ask a question above or choose a local tool."
+              : "Choose a local tool."}{" "}
+            Review the result before applying it.
           </p>
           {presets.map((p) => (
             <button
               key={p.label}
+              aria-label={p.label}
               className="entry"
               onClick={() => a.ask(p.text, p.intent)}
             >
@@ -433,28 +446,33 @@ export function AnalystPanel({
               <ChevronRight />
             </button>
           ))}
-          <h3>Try a question</h3>
-          {[
-            "What if Lambeth Bridge closes too?",
-            "Drive from Trafalgar Square to The Shard with all roads open.",
-            "Which hospitals are affected if both Westminster Bridge and Waterloo Bridge close?",
-          ].map((q) => (
-            <button
-              className="example"
-              key={q}
-              onClick={() => {
-                a.write(q);
-                a.field.current?.focus();
-              }}
-            >
-              {q}
-              <ArrowUpRight />
-            </button>
-          ))}
-          <p>
-            Typed questions and current place and road names go to NVIDIA for
-            interpretation. Quick tools and all travel calculations run locally.
-          </p>
+          {a.available && (
+            <>
+              <h3>Try a question</h3>
+              {[
+                "What if Lambeth Bridge closes too?",
+                "Drive from Trafalgar Square to The Shard with all roads open.",
+                "Which hospitals are affected if both Westminster Bridge and Waterloo Bridge close?",
+              ].map((q) => (
+                <button
+                  className="example"
+                  key={q}
+                  onClick={() => {
+                    a.write(q);
+                    a.field.current?.focus();
+                  }}
+                >
+                  {q}
+                  <ArrowUpRight />
+                </button>
+              ))}
+              <p>
+                Typed questions and current place and road names go to NVIDIA
+                for interpretation. Quick tools and all travel calculations run
+                locally.
+              </p>
+            </>
+          )}
         </>
       )}
       {answer && draft && stats && (

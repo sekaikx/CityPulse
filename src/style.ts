@@ -45,7 +45,7 @@ export const baseStyle = {
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
     world: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
-    river: { type: "geojson", data: "/water.json" },
+    river: { type: "geojson", data: new URL("water.json",document.baseURI).href },
   },
   layers: [
     {

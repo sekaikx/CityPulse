@@ -37,6 +37,10 @@ setWorkerUrl(workerUrl);
 export type View = { point?: Point; zoom?: number; overview?: boolean };
 type Props = {
   city: City;
+  mapMode: "usual" | "both" | "selected";
+  alternative: boolean;
+  fresh?: Partial<Plan>;
+  pinPoint?: Point;
   plan: Plan;
   before: Trip | null;
   after: Trip | null;
@@ -65,6 +69,9 @@ const routes = [
 export default function MapView(props: Props) {
   const { city, plan, before, after, view, preview } = props;
   const { streets } = city;
+  const hasCut = !!plan.cuts.length || !!preview || props.alternative;
+  const usual = props.mapMode === "usual";
+
   const element = useRef<HTMLDivElement>(null),
     ref = useRef<GLMap | null>(null),
     latest = useRef(props);
@@ -88,6 +95,7 @@ export default function MapView(props: Props) {
       streets.nodes[plan.start.node],
       streets.nodes[plan.end.node],
       ...plan.cuts.map((cut) => center(city, cut)),
+      ...(latest.current.preview ? [center(city, latest.current.preview)] : []),
     ])
       bounds.extend(p);
     const w = element.current!.clientWidth,
@@ -285,7 +293,7 @@ export default function MapView(props: Props) {
           geometry: { type: "LineString", coordinates: points },
         });
     }
-    if (before && base) path("before", before.points);
+    if (before && base && hasCut && !usual) path("before", before.points);
     if (after) path("after", after.points);
     function mark(id: string, cut: Closure) {
       for (const i of section(city, cut)) {
@@ -293,7 +301,10 @@ export default function MapView(props: Props) {
         path(id, [streets.nodes[a], streets.nodes[b]]);
       }
     }
-    plan.cuts.forEach((c) => mark("closed", c));
+    if (!usual)
+      plan.cuts.forEach((c) => {
+        if (c.edge !== preview?.edge) mark("closed", c);
+      });
     if (preview) mark("preview", preview);
     (map.getSource("routes") as GeoJSONSource).setData({
       type: "FeatureCollection",
@@ -301,7 +312,7 @@ export default function MapView(props: Props) {
     });
     for (const name of ["roads", "landmarks", "rivers", "districts"])
       map.setLayoutProperty(name, "visibility", labels ? "visible" : "none");
-  }, [ready, plan, base, before, after, preview, labels]);
+  }, [ready, plan, base, before, after, preview, labels, usual]);
   useEffect(() => {
     const map = ref.current;
     if (!map || !ready) return;
@@ -334,17 +345,60 @@ export default function MapView(props: Props) {
     if (feed || props.showFeed)
       for (const i of props.incidents)
         pin(i.point, "report", "!", i.title, () => props.onIncident(i));
-    for (const cut of plan.cuts)
-      pin(center(city, cut), "cut", "×", road(city, cut.edge), () =>
-        props.onCut(cut),
+    if (props.pinPoint)
+      pin(props.pinPoint, "chosenPoint", "•", "Selected point");
+    if (preview)
+      pin(center(city, preview), "pendingCut", "×", road(city, preview.edge));
+    if (!usual)
+      for (const cut of plan.cuts.filter((c) => c.edge !== preview?.edge))
+        pin(center(city, cut), "cut", "×", road(city, cut.edge), () =>
+          props.onCut(cut),
+        );
+    if (props.fresh?.start)
+      pin(
+        streets.nodes[props.fresh.start.node],
+        "start",
+        "A",
+        props.fresh.start.name,
       );
-    for (const [k, p] of [plan.start, plan.end].entries())
-      pin(streets.nodes[p.node], k ? "end" : "start", k ? "B" : "A", p.name);
+    if (!props.fresh)
+      for (const [k, p] of [plan.start, plan.end].entries())
+        pin(streets.nodes[p.node], k ? "end" : "start", k ? "B" : "A", p.name);
+    if (!props.fresh && after && after.meters > 900 && !props.pinPoint) {
+      const against = new Set(before?.edges);
+      const unique = after.points.filter(
+        (_, i) => i < after.edges.length && !against.has(after.edges[i]),
+      );
+      const points = unique.length > 5 ? unique : after.points;
+      const mid = points[Math.floor(points.length * 0.52)];
+      const xy = map.project(mid);
+      const safe = [
+        streets.nodes[plan.start.node],
+        streets.nodes[plan.end.node],
+        ...plan.cuts.map((c) => center(city, c)),
+      ];
+      if (
+        safe.every((p) => xy.dist(map.project(p)) > 90) &&
+        element.current!.clientWidth > 560
+      )
+        pin(
+          mid,
+          "timePin",
+          Math.max(1, Math.round(after.seconds / 60)) + " min",
+          "Estimated driving time",
+        );
+    }
     return () => pins.forEach((p) => p.remove());
   }, [
     ready,
     plan,
     props.incidents,
+    props.fresh,
+    props.pinPoint,
+    preview,
+    usual,
+    before,
+    after,
     props.showHospitals,
     props.showFeed,
     hosp,
@@ -439,34 +493,46 @@ export default function MapView(props: Props) {
           </button>
         </div>
       )}
-      <div className="legend">
-        {base && (
-          <span>
-            <i className="dash" />
-            Baseline
-          </span>
-        )}
-        <span>
-          <i className="solid" />
-          Scenario
-        </span>
-        <span>
-          <Ban size={14} color="var(--red)" />
-          Closure
-        </span>
-        {(feed || props.showFeed) && (
-          <span>
-            <TriangleAlert size={14} color="var(--gold)" />
-            TfL report
-          </span>
-        )}
-        {(hosp || props.showHospitals) && (
-          <span>
-            <Hospital size={14} />
-            Hospital
-          </span>
-        )}
-      </div>
+      {!props.fresh && (
+        <div className="legend">
+          {base && !usual && hasCut && before && (
+            <span>
+              <i className="dash" />
+              Usual route
+            </span>
+          )}
+          {after && (
+            <span>
+              <i className="solid" />
+              {usual
+                ? "Usual route"
+                : props.alternative
+                  ? "Backup"
+                  : hasCut
+                    ? "Detour"
+                    : "Route"}
+            </span>
+          )}
+          {!usual && !!plan.cuts.length && (
+            <span>
+              <Ban size={14} color="var(--red)" />
+              Closure
+            </span>
+          )}
+          {(feed || props.showFeed) && (
+            <span>
+              <TriangleAlert size={14} color="var(--gold)" />
+              TfL report
+            </span>
+          )}
+          {(hosp || props.showHospitals) && (
+            <span>
+              <Hospital size={14} />
+              Hospital
+            </span>
+          )}
+        </div>
+      )}
       <div className="credits">
         <span>
           {fallback ? "Local streets · " : ""}

@@ -8,25 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArrowDownUp,
   ArrowRight,
   ArrowUpRight,
-  Ban,
   Bookmark,
   Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
-  Crosshair,
   Download,
   FolderOpen,
   Hospital,
-  Info,
-  MapPin,
-  Plus,
   Radio,
   RefreshCw,
-  RotateCcw,
   Route,
   Search,
   Trash2,
@@ -40,6 +33,15 @@ import "@fontsource-variable/space-grotesk";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./app.css";
 import "./console.css";
+import "./trip.css";
+import { alternatives } from "./alternatives";
+import Planner, { type Mode } from "./Planner";
+import { Scan } from "./Scan";
+import { nearbyReports } from "./insights";
+import { pinAt, withCut } from "./journey";
+import { tripHash, readTrip, reportHTML } from "./share";
+import { Share2, FileDown, ArrowLeft, Link2 } from "lucide-react";
+
 import { Command, AnalystPanel, useAnalyst } from "./Analyst";
 import MapView, { type View } from "./MapView";
 import {
@@ -49,10 +51,9 @@ import {
   duration,
   geojson,
   inside,
-  km,
   reports,
-  road,
   section,
+  road,
   type Plan,
   type City,
   type Incident,
@@ -129,9 +130,9 @@ function useFeed(city: City) {
   }, [refresh]);
   return { ...data, busy, error, refresh };
 }
-type Tab = "Scenario" | "Disruptions" | "Access" | "Saved" | "Analyst";
-type Mode = "start" | "end" | "close" | null;
-type Saved = { name: string; plan: Plan; created: string };
+type Tab = "Scenario" | "Disruptions" | "Access" | "Saved" | "Analyst" | "Scan";
+
+type Saved = { name: string; backup?: number; plan: Plan; created: string };
 function Modal({
   title,
   children,
@@ -166,104 +167,6 @@ function Modal({
         {children}
       </div>
     </dialog>
-  );
-}
-function Itinerary({ city, trip }: { city: City; trip: Trip }) {
-  const segments: string[] = [];
-  for (const e of trip.edges) {
-    const n = city.streets.edges[e][2];
-    if (n && n !== segments.at(-1)) segments.push(n);
-  }
-  return (
-    <ol className="itinerary">
-      {segments.map((n, i) => (
-        <li key={i}>{n}</li>
-      ))}
-    </ol>
-  );
-}
-function TripSummary({
-  city,
-  before,
-  after,
-  cuts,
-}: {
-  city: City;
-  before: Trip | null;
-  after: Trip | null;
-  cuts: number;
-}) {
-  const diff =
-    after && before ? Math.round(after.seconds - before.seconds) : null;
-  return (
-    <section className="summary">
-      <div className="row">
-        <h3>Route impact</h3>
-        <span className="tag">Free flow</span>
-      </div>
-      {diff === null ? (
-        <p className="warning">
-          {before
-            ? "No route with these closures. Try removing a section."
-            : "No route in this network. Move a pin to another street."}
-        </p>
-      ) : (
-        <>
-          <div className="impact">
-            <strong className={diff ? "warm" : ""}>
-              {diff ? "+" + duration(diff) : "No change"}
-            </strong>
-            {!!diff && (
-              <span>
-                +{Math.round((diff / before!.seconds) * 100)}% travel time
-              </span>
-            )}
-          </div>
-          {([before!, after!] as Trip[]).map((trip, i) => (
-            <div className={"measure " + (i ? "scenario" : "")} key={i}>
-              <div className="row">
-                <span>{i ? "Scenario" : "Baseline"}</span>
-                <small>{km(trip.meters)}</small>
-                <b>{duration(trip.seconds)}</b>
-              </div>
-              <div className="bar">
-                <div
-                  style={{
-                    width:
-                      (after!.seconds
-                        ? (100 * trip.seconds) / after!.seconds
-                        : 0) + "%",
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-          {!cuts ? (
-            <p>Add a closure to measure a detour.</p>
-          ) : (
-            !diff && (
-              <p>These closures leave the fastest travel time unchanged.</p>
-            )
-          )}
-        </>
-      )}
-      {after && (
-        <details>
-          <summary>
-            <ChevronRight size={15} />
-            Compare street lists
-          </summary>
-          <div className="compare">
-            {[before, after].map((t, i) => (
-              <div key={i}>
-                <b>{i ? "Scenario" : "Baseline"}</b>
-                {t && <Itinerary city={city} trip={t} />}
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-    </section>
   );
 }
 function Access({
@@ -332,27 +235,57 @@ function Access({
 }
 function App({ city }: { city: City }) {
   const { net, streets, sample } = city;
+  const initial = useMemo(() => readTrip(city, location.hash), [city]);
+  function restore(p: Plan, i?: number) {
+    if (!i) return;
+    const fastest = analyze(city, p).after;
+    const trip = fastest && alternatives(city, p, fastest)[i - 1]?.trip;
+    return trip ? { trip, index: i } : undefined;
+  }
   const [tab, setTab] = useState<Tab>("Scenario"),
-    [plan, update] = useState(sample),
+    [plan, update] = useState<Plan>(initial ?? sample),
+    [past, historyOfPlans] = useState<{ plan: Plan; backup?: number }[]>([]),
+    [firstPin, first] = useState<Partial<Plan>>(),
+    [point, mark] = useState<Point>(),
+    [choice, select] = useState<{ trip: Trip; index: number } | undefined>(
+      () => (initial ? restore(initial, initial.backup) : undefined),
+    ),
     [view, focus] = useState<View>({});
+  const option = choice?.trip;
   const { before, after, banned } = useMemo(
     () => analyze(city, plan),
     [city, plan],
   );
   const [mode, pick] = useState<Mode>(null),
-    [query, search] = useState(""),
     [preview, show] = useState<Closure>(),
     [report, openReport] = useState<string>();
-  const [popup, modal] = useState<"save" | "info" | null>(null),
-    [notice, say] = useState(""),
+  const [popup, modal] = useState<"save" | "info" | "share" | null>(null),
+    [notice, say] = useState(() =>
+      location.hash && !readTrip(city, location.hash)
+        ? "This link is invalid or out of date. Showing the example."
+        : "",
+    ),
     [name, rename] = useState(""),
     [collapsed, collapse] = useState(false);
+  const [nearOnly, setNearOnly] = useState(false);
   const [feedSearch, filter] = useState("");
   const panel = useRef<HTMLElement>(null);
   const key = "citypulse.saved." + streets.date;
   const [saved, store] = useState<Saved[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) || "[]");
+      const raw = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(raw)
+        ? raw.filter((s) => {
+            try {
+              return (
+                typeof s?.name === "string" &&
+                !!readTrip(city, tripHash(city, s.plan, s.backup))
+              );
+            } catch {
+              return false;
+            }
+          })
+        : [];
     } catch {
       return [];
     }
@@ -368,26 +301,74 @@ function App({ city }: { city: City }) {
   }
   const analyst = useAnalyst(city, plan, openAnalysis, focus);
   const visible = tab === "Analyst" && analyst.draft ? analyst.draft : plan;
+  const pending = useMemo(
+    () => (preview ? withCut(plan, preview) : undefined),
+    [plan, preview],
+  );
+  const pendingRoute = useMemo(
+    () => (pending ? analyze(city, pending).after : undefined),
+    [pending, city],
+  );
+  const shareLink = useMemo(() => {
+    try {
+      return location.href.split("#")[0] + tripHash(city, plan, choice?.index);
+    } catch {
+      return "";
+    }
+  }, [city, plan, choice]);
+  const [copied, copiedLink] = useState(false);
+  const [mapMode, compareMap] = useState<"both" | "usual" | "selected">("both");
+
   const display = useMemo(
     () => (visible === plan ? { before, after } : analyze(city, visible)),
     [visible, plan, before, after],
   );
   const isDraft = visible !== plan && tab === "Analyst" && !!analyst.draft;
 
+  const activeTrip = option ?? after;
+  const orderedReports = useMemo(
+    () =>
+      activeTrip
+        ? nearbyReports(feed.items, activeTrip, Infinity)
+        : feed.items.map((incident) => ({ incident, meters: Infinity })),
+    [activeTrip, feed.items],
+  );
+  const visibleReports = useMemo(
+    () =>
+      orderedReports.filter(
+        ({ incident: i, meters }) =>
+          (!nearOnly || !activeTrip || meters <= 250) &&
+          (i.title + " " + i.detail + " " + i.category)
+            .toLowerCase()
+            .includes(feedSearch.trim().toLowerCase()),
+      ),
+    [orderedReports, feedSearch, nearOnly, activeTrip],
+  );
+  const selectedDistance = orderedReports.find(
+    (r) => r.incident.id === report,
+  )?.meters;
   const selected = feed.items.find((r) => r.id === report),
     match = selected && city.matchReport(selected);
-  const results = useMemo(
-    () => city.search(query, mode === "close"),
-    [query, city, mode],
-  );
   useEffect(() => {
-    if (preview || mode) {
+    if (preview || mode || point) {
       collapse(false);
-      panel.current
-        ?.querySelector(".confirm, .results")
-        ?.scrollIntoView({ block: "nearest" });
+      panel.current?.scrollTo(0, 0);
     }
-  }, [preview, mode]);
+  }, [preview, mode, point]);
+  useEffect(() => {
+    const load = () => {
+      const p = readTrip(city, location.hash);
+      if (p) {
+        change(p, true, p.backup, true);
+        go("Scenario");
+      } else if (location.hash) say("Trip link is invalid or out of date.");
+    };
+    window.addEventListener("hashchange", load);
+    return () => window.removeEventListener("hashchange", load);
+  }, [city, plan, choice]);
+  useEffect(() => {
+    compareMap("both");
+  }, [plan, preview, option, tab, visible]);
   const notify = (m: string) => {
     say(m);
   };
@@ -399,7 +380,8 @@ function App({ city }: { city: City }) {
   }, [notice]);
   function cancel() {
     pick(null);
-    search("");
+    mark(undefined);
+    first(undefined);
     show(undefined);
   }
   function go(t: Tab) {
@@ -415,8 +397,21 @@ function App({ city }: { city: City }) {
     if (t === "Disruptions" || t === "Access") focus({ overview: true });
     else focus({});
   }
-  function change(p: Plan) {
+  function change(p: Plan, record = true, backup?: number, fromLink = false) {
+    if (p.cuts.length > 64) {
+      say("Remove a closure first. Trips support 64 closures.");
+      return;
+    }
+    if (record)
+      historyOfPlans((h) => [...h, { plan, backup: choice?.index }].slice(-16));
+    if (!fromLink && location.hash)
+      history.replaceState(null, "", location.pathname + location.search);
     cancel();
+    const restored = restore(p, backup);
+    select(restored);
+    if (backup && !restored)
+      say("That backup is unavailable. Showing the fastest route.");
+    panel.current?.scrollTo(0, 0);
     update(p);
     focus({});
   }
@@ -425,17 +420,61 @@ function App({ city }: { city: City }) {
     change(sample);
     go("Scenario");
   }
-  function choose(m: Mode) {
-    cancel();
-    if (mode !== m) pick(m);
+  function begin() {
+    go("Scenario");
+    first({});
+    pick("start");
+    focus({ overview: true });
   }
-  function setPoint(pin: Pin, slot: "start" | "end") {
-    if (plan[slot === "start" ? "end" : "start"].node === pin.node) {
-      notify("Choose a different street point for the other end.");
+  function clear() {
+    cancel();
+    focus({});
+  }
+  function choose(m: Mode) {
+    if (point && m) {
+      const q = point;
+      cancel();
+      if (m === "close") propose(q);
+      else {
+        try {
+          setPoint(pinAt(city, q), m);
+        } catch (e) {
+          say((e as Error).message);
+        }
+      }
       return;
     }
-    change({ ...plan, [slot]: pin });
+    cancel();
+    pick(m);
+  }
+  function setPoint(pin: Pin, slot: "start" | "end") {
+    if (firstPin) {
+      const next = { ...firstPin, [slot]: pin };
+      if (next.start && next.end) {
+        if (next.start.node === next.end.node) {
+          say("Choose a different destination.");
+          return;
+        }
+        change({ start: next.start, end: next.end, cuts: [] });
+        go("Scenario");
+      } else {
+        first(next);
+        pick(slot === "start" ? "end" : "start");
+        focus({ point: streets.nodes[pin.node], zoom: 14 });
+      }
+      return;
+    }
+    if (plan[slot === "start" ? "end" : "start"].node === pin.node) {
+      say("Choose a different point.");
+      return;
+    }
+    change({ ...plan, [slot]: pin, cuts: plan === sample ? [] : plan.cuts });
     go("Scenario");
+  }
+  function review(c?: Closure) {
+    go("Scenario");
+    show(c);
+    focus({});
   }
   const onHospital = (node: number, name: string) =>
     setPoint({ node, name }, "end");
@@ -449,9 +488,7 @@ function App({ city }: { city: City }) {
       edge: n.edge,
       whole: /\bbridge$/i.test(streets.edges[n.edge][2]),
     };
-    go("Scenario");
-    show(cut);
-    focus({ point: p, zoom: 16 });
+    review(cut);
   }
   function mapPick(p: Point) {
     if (!inside(p, streets.bounds)) {
@@ -460,7 +497,13 @@ function App({ city }: { city: City }) {
       );
       return;
     }
-    if (!mode || mode === "close") {
+    if (!mode) {
+      go("Scenario");
+      mark(p);
+      focus({ point: p, zoom: 15 });
+      return;
+    }
+    if (mode === "close") {
       propose(p);
       return;
     }
@@ -486,81 +529,93 @@ function App({ city }: { city: City }) {
       return false;
     }
   }
-  function download() {
+  function download(html = false) {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(geojson(city, plan), null, 2)], {
-        type: "application/geo+json",
-      }),
+      new Blob(
+        [
+          html
+            ? reportHTML(city, plan, feed, option)
+            : JSON.stringify(geojson(city, plan, option), null, 2),
+        ],
+        {
+          type: html ? "text/html" : "application/geo+json",
+        },
+      ),
     );
     const a = document.createElement("a");
-    a.download = "citypulse-london.geojson";
+    a.download = html ? "CityPulse-trip.html" : "citypulse-london.geojson";
     a.href = url;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !popup) cancel();
+      if (e.key === "Escape" && !popup) clear();
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [popup]);
   const nav = [
-    ["Scenario", Route],
-    ["Analyst", SquareTerminal],
-    ["Disruptions", Radio],
-    ["Access", Hospital],
-    ["Saved", FolderOpen],
+    ["Scenario", Route, "Trip planner"],
+    ["Disruptions", Radio, "Disruptions"],
+    ["Analyst", SquareTerminal, "Analysis"],
+    ["Saved", FolderOpen, "Saved"],
   ] as const;
-  function endpoint(slot: "start" | "end") {
-    const pin = plan[slot];
-    return (
-      <div className={"endpoint " + slot + (mode === slot ? " active" : "")}>
-        <span>{slot === "start" ? "A" : "B"}</span>
-        {mode === slot ? (
-          <input
-            aria-label={"Search " + slot}
-            autoFocus
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && results[0])
-                setPoint(city.pinFor(results[0]), slot);
-            }}
-            placeholder="Find a street or place"
-          />
-        ) : (
-          <button title={"Change " + slot} onClick={() => choose(slot)}>
-            {pin.name}
-          </button>
-        )}
-        <button
-          className="ic"
-          aria-label={"Pick " + slot + " on map"}
-          title="Type or select on map"
-          onClick={() => choose(slot)}
-        >
-          {mode === slot ? <X /> : <Crosshair />}
-        </button>
-      </div>
+  const planning = tab === "Scenario" && !point && !mode && !preview;
+  const actions = (
+    <>
+      <button
+        className="secondary"
+        onClick={() => {
+          rename(plan.start.name + " to " + plan.end.name);
+          modal("save");
+        }}
+      >
+        <Bookmark />
+        Save trip
+      </button>
+      <button
+        className="secondary"
+        onClick={() => {
+          copiedLink(false);
+          modal("share");
+        }}
+      >
+        <Share2 />
+        Share & export
+      </button>
+    </>
+  );
+  const hasDifference = !!option || !!plan.cuts.length || !!preview;
+  const showChosen =
+    tab === "Scenario" || tab === "Disruptions" || tab === "Saved";
+  const matchesPath =
+    activeTrip &&
+    match &&
+    section(city, { edge: match.edge, whole: false }).some((edge) =>
+      activeTrip.edges.includes(edge),
     );
-  }
+  const mapAfter = pending
+    ? (pendingRoute ?? null)
+    : showChosen
+      ? (option ?? display.after)
+      : display.after;
   return (
     <div className="shell">
       <header>
         <div className="brand">
-          <img src="/mark.svg" alt="" />
+          <img src="./mark.svg" alt="" />
           CityPulse
         </div>
         <nav>
-          {nav.map(([name, Icon]) => (
+          {nav.map(([name, Icon, label]) => (
             <button
               key={name}
               className={tab === name ? "active" : ""}
               onClick={() => go(name)}
             >
               <Icon />
-              {name}
+              {label}
               {name === "Disruptions" && !!feed.checked && (
                 <i>{feed.items.length}</i>
               )}
@@ -603,10 +658,26 @@ function App({ city }: { city: City }) {
           <div className="mapFrame">
             <MapView
               city={city}
-              plan={visible}
-              before={display.before}
-              after={display.after}
-              incidents={feed.items}
+              plan={firstPin ? { ...plan, cuts: [] } : visible}
+              before={
+                firstPin || mapMode === "selected" ? null : display.before
+              }
+              after={
+                firstPin
+                  ? null
+                  : mapMode === "usual"
+                    ? display.before
+                    : mapAfter
+              }
+              mapMode={mapMode}
+              fresh={firstPin}
+              pinPoint={point}
+              alternative={!!option && showChosen && !preview}
+              incidents={
+                tab === "Disruptions" && !selected
+                  ? visibleReports.map((x) => x.incident)
+                  : feed.items
+              }
               view={view}
               onPick={
                 isDraft
@@ -621,9 +692,7 @@ function App({ city }: { city: City }) {
                   focus({ point: center(city, cut), zoom: 16 });
                   return;
                 }
-                go("Scenario");
-                focus({ point: center(city, cut), zoom: 16 });
-                show(cut);
+                review(cut);
               }}
               onHospital={
                 isDraft
@@ -664,20 +733,63 @@ function App({ city }: { city: City }) {
               cancel={cancel}
               credits={() => modal("info")}
             />
+            {planning && hasDifference && (
+              <div
+                className="switcher"
+                role="group"
+                aria-label="Map comparison"
+              >
+                {(["usual", "both", "selected"] as const).map((m, i) => (
+                  <button
+                    key={m}
+                    aria-pressed={mapMode === m}
+                    onClick={() => compareMap(m)}
+                  >
+                    {["Usual", "Both", option ? "Backup" : "Detour"][i]}
+                  </button>
+                ))}
+              </div>
+            )}
             {isDraft && (
               <button className="draftFlag" onClick={() => go("Scenario")}>
                 Analysis preview <X />
               </button>
             )}
           </div>
-          <Command a={analyst} show={openAnalysis} />
         </div>
         <aside className={collapsed ? "collapsed" : ""}>
           <button className="toggle" onClick={() => collapse(!collapsed)}>
             {collapsed ? <Menu /> : <ChevronDown />}
-            {collapsed ? "Show " + tab : "Hide panel"}
+            {collapsed
+              ? "Show " + (tab === "Scenario" ? "trip" : tab)
+              : "Hide panel"}
           </button>
           <article ref={panel}>
+            {tab !== "Scenario" && tab !== "Analyst" && tab !== "Scan" && (
+              <button className="back" onClick={() => go("Scenario")}>
+                <ArrowLeft />
+                Back to trip
+              </button>
+            )}
+            {tab === "Scan" && after && (
+              <Scan
+                city={city}
+                plan={plan}
+                primary={after}
+                preview={review}
+                back={() => go("Scenario")}
+              />
+            )}
+            {tab === "Analyst" && (
+              <>
+                <Command a={analyst} show={openAnalysis} />
+                <button className="accessLink" onClick={() => go("Access")}>
+                  <Hospital />
+                  Compare all hospital sites <ChevronRight />
+                </button>
+              </>
+            )}
+
             {tab === "Analyst" && (
               <AnalystPanel
                 a={analyst}
@@ -695,213 +807,60 @@ function App({ city }: { city: City }) {
               />
             )}
             {tab === "Scenario" && (
-              <>
-                <div className="row title">
-                  <h2>Road closures</h2>
-                  <button
-                    className="ic"
-                    title="Reset to example"
-                    aria-label="Reset to example"
-                    onClick={reset}
-                  >
-                    <RotateCcw />
-                  </button>
-                </div>
-                <div className="row subhead">
-                  Trip endpoints
-                  <button
-                    className="text"
-                    onClick={() =>
-                      change({ ...plan, start: plan.end, end: plan.start })
-                    }
-                  >
-                    <ArrowDownUp />
-                    Swap
-                  </button>
-                </div>
-                <div className="endpoints">
-                  {endpoint("start")}
-                  {endpoint("end")}
-                </div>
-                {(mode === "start" || mode === "end") && (
-                  <div className="results">
-                    {results.map((p, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setPoint(city.pinFor(p), mode)}
-                      >
-                        <MapPin />
-                        {p[2]}
-                        <small>{p[3]}</small>
-                      </button>
-                    ))}
-                    {!results.length && (
-                      <p>No match. Pick a point on the map.</p>
-                    )}
-                  </div>
-                )}
-                <div className="row subhead">
-                  Simulated closures{" "}
-                  <span className="count">{plan.cuts.length}</span>
-                  {!!plan.cuts.length && (
-                    <button
-                      className="text last"
-                      onClick={() => change({ ...plan, cuts: [] })}
-                    >
-                      Clear all
-                    </button>
-                  )}
-                </div>
-                {plan.cuts.map((c, i) => (
-                  <div className="cutrow" key={i}>
-                    <Ban />
-                    <button
-                      onClick={() => {
-                        cancel();
-                        focus({ point: center(city, c), zoom: 16 });
-                        show(c);
-                      }}
-                    >
-                      {road(city, c.edge)}
-                      <small>
-                        {c.whole ? "Named stretch" : "Street section"}
-                      </small>
-                    </button>
-                    <button
-                      className="ic"
-                      title="Remove closure"
-                      aria-label="Remove closure"
-                      onClick={() =>
-                        change({
-                          ...plan,
-                          cuts: plan.cuts.filter((x) => x !== c),
-                        })
-                      }
-                    >
-                      <X />
-                    </button>
-                  </div>
-                ))}
-                {preview ? (
-                  <div className="confirm">
-                    <div className="row">
-                      <b>{road(city, preview.edge)}</b>
-                      <button
-                        className="ic"
-                        title="Cancel preview"
-                        onClick={() => {
-                          cancel();
-                          focus({});
-                        }}
-                      >
-                        <X />
-                      </button>
-                    </div>
-                    <p>
-                      Highlighted in amber · {section(city, preview).length}{" "}
-                      mapped segments
-                    </p>
-                    {!!streets.edges[preview.edge][2] && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={preview.whole}
-                          onChange={() =>
-                            show({ ...preview, whole: !preview.whole })
-                          }
-                        />
-                        Include adjoining same-name sections
-                      </label>
-                    )}
-                    {plan.cuts.some((c) => c.edge === preview.edge) ? (
-                      <button
-                        className="primary"
-                        onClick={() =>
-                          change({
-                            ...plan,
-                            cuts: plan.cuts.map((c) =>
-                              c.edge === preview.edge ? preview : c,
-                            ),
-                          })
-                        }
-                      >
-                        Update closure
-                      </button>
-                    ) : (
-                      <button
-                        className="primary"
-                        disabled={section(city, preview).every((id) =>
-                          banned.has(id),
-                        )}
-                        onClick={() =>
-                          change({ ...plan, cuts: [...plan.cuts, preview] })
-                        }
-                      >
-                        Apply closure
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    className={"add " + (mode === "close" ? "on" : "")}
-                    onClick={() => choose("close")}
-                  >
-                    {mode === "close" ? (
-                      <>
-                        <X />
-                        Cancel selection
-                      </>
-                    ) : (
-                      <>
-                        <Plus />
-                        Add closure
-                      </>
-                    )}
-                  </button>
-                )}
-                {mode === "close" && (
-                  <div className="results">
-                    <div className="find">
-                      <Search />
-                      <input
-                        autoFocus
-                        aria-label="Find road to close"
-                        placeholder="Find a road or bridge"
-                        value={query}
-                        onChange={(e) => search(e.target.value)}
-                      />
-                    </div>
-                    {results.map((p, i) => (
-                      <button
-                        key={i}
-                        onClick={() => {
-                          const edge = city.roadId(p[2]);
-                          if (edge === undefined) return;
-                          cancel();
-                          show({ edge, whole: /\bbridge$/i.test(p[2]) });
-                          focus({ point: [p[0], p[1]], zoom: 15.5 });
-                        }}
-                      >
-                        <Ban />
-                        {p[2]}
-                      </button>
-                    ))}
-                    {!results.length && (
-                      <p>Choose a road directly on the map.</p>
-                    )}
-                  </div>
-                )}
-                <TripSummary
-                  city={city}
-                  before={before}
-                  after={after}
-                  cuts={plan.cuts.length}
-                />
-                <button className="note" onClick={() => modal("info")}>
-                  <Info />
-                  Estimates exclude traffic and signal delays.
-                </button>
-              </>
+              <Planner
+                key={
+                  past.length +
+                  "_" +
+                  plan.start.node +
+                  "_" +
+                  plan.end.node +
+                  "_" +
+                  plan.cuts.map((c) => c.edge + String(c.whole)).join()
+                }
+                city={city}
+                plan={plan}
+                base={before}
+                trip={after}
+                mode={mode}
+                choose={choose}
+                change={change}
+                sample={plan === sample}
+                begin={begin}
+                reset={reset}
+                undo={() => {
+                  if (past.length) {
+                    const item = past[past.length - 1];
+                    change(item.plan, false, item.backup);
+                    historyOfPlans((h) => h.slice(0, -1));
+                  }
+                }}
+                canUndo={!!past.length}
+                feed={feed}
+                details={see}
+                preview={preview}
+                show={review}
+                apply={() => {
+                  if (pending) change(pending);
+                }}
+                setPoint={setPoint}
+                fresh={firstPin}
+                point={point}
+                clear={clear}
+                focus={focus}
+                option={option}
+                select={(t, index) => {
+                  if (location.hash)
+                    history.replaceState(
+                      null,
+                      "",
+                      location.pathname + location.search,
+                    );
+                  select(t && index ? { trip: t, index } : undefined);
+                  focus({});
+                }}
+                scan={() => go("Scan")}
+                info={() => modal("info")}
+              />
             )}
             {tab === "Disruptions" && (
               <>
@@ -939,6 +898,20 @@ function App({ city }: { city: City }) {
                         {selected.category} · {selected.severity} ·{" "}
                         {fmt(selected.updated)}
                       </small>
+                      {activeTrip && selectedDistance !== undefined && (
+                        <p className="routeDistance">
+                          <b>
+                            {Math.round(selectedDistance)} m from your{" "}
+                            {option ? "backup" : "route"}
+                          </b>
+                          <br />
+                          {matchesPath
+                            ? "Your route uses the matched road section. Check direction and timing below."
+                            : match
+                              ? "The matched section is off your route."
+                              : "The exact section could not be matched. Check the report location."}
+                        </p>
+                      )}
                       <p>{selected.detail}</p>
                       <b>{selected.update}</b>
                       {selected.closed.map((s, i) => (
@@ -956,13 +929,7 @@ function App({ city }: { city: City }) {
                         <button
                           className="add"
                           onClick={() => {
-                            go("Scenario");
-                            show({ edge: match.edge, whole: false });
-                            focus({
-                              point:
-                                streets.nodes[streets.edges[match.edge][0]],
-                              zoom: 16,
-                            });
+                            review({ edge: match.edge, whole: false });
                           }}
                         >
                           Preview {road(city, match.edge)} ·{" "}
@@ -986,33 +953,56 @@ function App({ city }: { city: City }) {
                         onChange={(e) => filter(e.target.value)}
                       />
                     </div>
+                    {activeTrip && (
+                      <label className="filter">
+                        <input
+                          type="checkbox"
+                          checked={nearOnly}
+                          onChange={(e) => setNearOnly(e.target.checked)}
+                        />
+                        Within 250 m of my {option ? "backup" : "route"} (
+                        {orderedReports.filter((x) => x.meters <= 250).length})
+                      </label>
+                    )}
                     <p>
-                      Reports are advisory. Select one to inspect it or model a
-                      closure.
+                      {activeTrip ? "Nearest to your route first. " : ""}Reports
+                      never close a road automatically.
                     </p>
-                    {feed.items
-                      .filter((i) =>
-                        (i.title + i.detail + i.category)
-                          .toLowerCase()
-                          .includes(feedSearch.toLowerCase()),
-                      )
-                      .map((i) => (
+                    {visibleReports.map(({ incident: i, meters }) => (
+                      <button
+                        key={i.id}
+                        className="entry"
+                        onClick={() => see(i)}
+                      >
+                        <TriangleAlert />
+                        <div>
+                          <b>{i.title}</b>
+                          <small>
+                            {activeTrip &&
+                              (meters < 1000
+                                ? Math.round(meters) + " m · "
+                                : (meters / 1000).toFixed(1) + " km · ")}
+                            {i.category} · {i.severity}
+                            {i.closed.length ? " · Closure reported" : ""}
+                          </small>
+                        </div>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                    {!!feed.items.length && !visibleReports.length && (
+                      <>
+                        <p>No reports match these filters.</p>
                         <button
-                          key={i.id}
-                          className="entry"
-                          onClick={() => see(i)}
+                          className="add"
+                          onClick={() => {
+                            filter("");
+                            setNearOnly(false);
+                          }}
                         >
-                          <TriangleAlert />
-                          <div>
-                            <b>{i.title}</b>
-                            <small>
-                              {i.category} · {i.severity}
-                              {i.closed.length ? " · Closure reported" : ""}
-                            </small>
-                          </div>
-                          <ChevronRight />
+                          Show all reports
                         </button>
-                      ))}
+                      </>
+                    )}
                     {!feed.busy && !feed.error && !feed.items.length && (
                       <p>No active reports in the study area.</p>
                     )}
@@ -1033,7 +1023,7 @@ function App({ city }: { city: City }) {
             )}
             {tab === "Saved" && (
               <>
-                <h2>Saved scenarios</h2>
+                <h2>Saved trips</h2>
                 <p>
                   Stored in this browser for the current street data version.
                 </p>
@@ -1042,7 +1032,7 @@ function App({ city }: { city: City }) {
                     <button
                       className="entry"
                       onClick={() => {
-                        change(s.plan);
+                        change(s.plan, true, s.backup);
                         go("Scenario");
                       }}
                     >
@@ -1053,13 +1043,14 @@ function App({ city }: { city: City }) {
                           {s.plan.start.name} → {s.plan.end.name}
                         </small>
                         <small>
+                          {s.backup ? "Backup · " : ""}
                           {s.plan.cuts.length} closures · {fmt(s.created)}
                         </small>
                       </div>
                     </button>
                     <button
                       className="ic"
-                      title="Delete scenario"
+                      title="Delete trip"
                       onClick={() => {
                         if (confirm("Delete “" + s.name + "”?"))
                           persist(saved.filter((x) => x !== s));
@@ -1070,40 +1061,16 @@ function App({ city }: { city: City }) {
                   </div>
                 ))}
                 {!saved.length && (
-                  <p>Set up a trip and use Save scenario to keep it here.</p>
+                  <p>Set up a trip and use Save trip to keep it here.</p>
                 )}
                 <button className="add" onClick={() => go("Scenario")}>
                   Return to trip
                 </button>
               </>
             )}
+            {planning && <footer className="mobileActions">{actions}</footer>}
           </article>
-          {tab === "Scenario" && (
-            <footer>
-              <button
-                className="primary"
-                onClick={() => {
-                  rename(
-                    plan.cuts.length
-                      ? road(city, plan.cuts[0].edge)
-                      : plan.start.name + " to " + plan.end.name,
-                  );
-                  modal("save");
-                }}
-              >
-                <Bookmark />
-                Save scenario
-              </button>
-              <button
-                className="secondary"
-                onClick={download}
-                title="Download GeoJSON"
-              >
-                <Download />
-                Export
-              </button>
-            </footer>
-          )}
+          {planning && <footer className="desktopActions">{actions}</footer>}
         </aside>
       </main>
       {notice && (
@@ -1111,8 +1078,59 @@ function App({ city }: { city: City }) {
           {notice}
         </div>
       )}
+      {popup === "share" && (
+        <Modal title="Share this trip" close={() => modal(null)}>
+          <p>
+            {plan.start.name} → {plan.end.name}
+          </p>
+          <button className="entry" onClick={() => download(true)}>
+            <FileDown />
+            <div>
+              <b>Download trip report</b>
+              <small>
+                Open offline, print or send. Includes the route, times and
+                nearby reports.
+              </small>
+            </div>
+            <Download />
+          </button>
+          {shareLink && (
+            <button
+              className="entry"
+              onClick={() =>
+                navigator.clipboard
+                  ?.writeText(shareLink)
+                  .then(() => copiedLink(true))
+                  .catch(() => window.prompt("Copy trip link", shareLink)) ??
+                window.prompt("Copy trip link", shareLink)
+              }
+            >
+              <Link2 />
+              <div>
+                <b>{copied ? "Copied link" : "Copy trip link"}</b>
+                <small>
+                  {["localhost", "127.0.0.1"].includes(location.hostname)
+                    ? "Local address. Use the report to share outside this device."
+                    : "Includes your pins and closures. Live reports update on opening."}
+                </small>
+              </div>
+              <ChevronRight />
+            </button>
+          )}
+          <button className="entry" onClick={() => download(false)}>
+            <Download />
+            <div>
+              <b>Export GeoJSON</b>
+              <small>
+                Use route geometry and closure segments in GIS tools.
+              </small>
+            </div>
+            <ChevronRight />
+          </button>
+        </Modal>
+      )}
       {popup === "save" && (
-        <Modal title="Save scenario" close={() => modal(null)}>
+        <Modal title="Save trip" close={() => modal(null)}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1122,6 +1140,7 @@ function App({ city }: { city: City }) {
                   {
                     name: name.trim(),
                     plan,
+                    backup: choice?.index,
                     created: new Date().toISOString(),
                   },
                   ...saved,
@@ -1133,7 +1152,7 @@ function App({ city }: { city: City }) {
             }}
           >
             <label>
-              Scenario name
+              Trip name
               <input
                 autoFocus
                 maxLength={80}
@@ -1146,7 +1165,7 @@ function App({ city }: { city: City }) {
             </p>
             <button className="primary" disabled={!name.trim()}>
               <Check />
-              Save scenario
+              Save trip
             </button>
           </form>
         </Modal>
@@ -1155,10 +1174,11 @@ function App({ city }: { city: City }) {
         <Modal title="Data & method" close={() => modal(null)}>
           <h3>Central London · car travel</h3>
           <p>
-            Pick A and B by street, landmark or map. Click a road to preview a
-            closure. Endpoints snap to a nearby road node. Compare fastest paths
-            through the local network before and after excluding the highlighted
-            segments.
+            Pick A and B by street, landmark or map. Click a road to choose a
+            pin or preview a closure. A postcode lookup sends that postcode to
+            Postcodes.io. Browser location is used only on request. Endpoints
+            snap to a nearby road node. Compare fastest paths through the local
+            network before and after excluding the highlighted segments.
           </p>
           <p>
             The model uses mapped speeds or road class defaults. It respects
@@ -1185,6 +1205,13 @@ function App({ city }: { city: City }) {
             and routing calculations run locally. Model output is validated
             before preview.
           </p>
+          <h3>UK postcode lookup</h3>
+          <p>
+            Geocoding by <a href="https://postcodes.io/">Postcodes.io</a> using
+            the ONS Postcode Directory. Contains OS data © Crown copyright and
+            database right and National Statistics data © Crown copyright and
+            database right. A postcode may cover several buildings.
+          </p>
           <h3>Powered by TfL Open Data</h3>
           <p>
             <a href={source}>TfL road reports</a> refresh every five minutes and
@@ -1200,14 +1227,24 @@ function App({ city }: { city: City }) {
 async function start() {
   root.render(
     <div className="loading">
-      <img src="/mark.svg" alt="" />
+      <img src="./mark.svg" alt="" />
       Loading London’s street network…
     </div>,
   );
   try {
     const [roads, places] = await Promise.all(
       ["streets", "places"].map(async (f) => {
-        const r = await fetch("/" + f + ".json");
+        if (
+          import.meta.env.PROD &&
+          typeof DecompressionStream !== "undefined"
+        ) {
+          const response = await fetch("./" + f + ".bin");
+          if (response.ok && response.body)
+            return new Response(
+              response.body.pipeThrough(new DecompressionStream("gzip")),
+            ).json();
+        }
+        const r = await fetch("./" + f + ".json");
         if (!r.ok) throw Error("Missing " + f);
         return r.json();
       }),
