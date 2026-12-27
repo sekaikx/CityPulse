@@ -274,9 +274,9 @@ export function reportHTML(
         .join("")
     : "<li>No nearby reports in the available feed.</li>";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CityPulse trip report</title><style>
+  <title>WorldSignal trip report</title><style>
   *{box-sizing:border-box}body{margin:0;background:#eef3f3;color:#173746;font:15px/1.55 system-ui,sans-serif}main{max-width:850px;margin:24px auto;padding:32px;background:white;border:1px solid #dce5e5;border-radius:12px}header{border-bottom:3px solid #007c72;padding-bottom:16px}.brand{font-weight:800;letter-spacing:.12em;color:#007c72;font-size:13px}h1{font-size:30px;line-height:1.2;margin:8px 0;overflow-wrap:anywhere}h2{font-size:19px;margin:24px 0 8px}p{margin:6px 0}small,.muted{color:#526775}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.card{padding:12px;border:1px solid #dce5e5;border-radius:8px}.card strong{display:block;font-size:17px}.map{border:1px solid #dce5e5;border-radius:8px;overflow:hidden}.map svg{display:block;width:100%}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin:8px 0}.swatch{display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:5px}li{margin:6px 0;overflow-wrap:anywhere}section{break-inside:avoid}footer{border-top:1px solid #dce5e5;margin-top:22px;padding-top:12px;font-size:12px;color:#526775}.names{overflow-wrap:anywhere}@media(max-width:560px){main{margin:0;padding:16px}.metrics{grid-template-columns:1fr}}@media print{body{background:white}main{border:0;margin:0;padding:0;max-width:none}.card,.map{print-color-adjust:exact}a{color:inherit}}
-  </style></head><body><main><header><div class="brand">CITYPULSE / TRIP REPORT</div>
+  </style></head><body><main><header><div class="brand">WORLDSIGNAL / TRIP REPORT</div>
   <h1>${escape(plan.start.name)} → ${escape(plan.end.name)}</h1><div class="muted">${city.streets.bounds[0] > 20 ? "Helsinki" : "London"} · Generated ${escape(new Date().toISOString())}</div></header>
   <div class="metrics"><div class="card"><small>Baseline</small><strong>${escape(metric(before))}</strong></div>
   <div class="card"><small>${option ? "Selected backup" : "With selected closures"}</small><strong>${escape(metric(after))}</strong></div>

@@ -178,7 +178,7 @@ function Brief({
       ["127.0.0.1", "localhost"].includes(location.hostname)
     )
       fetch("/api/brief", {
-        headers: { "X-CityPulse": "1" },
+        headers: { "X-WorldSignal": "1" },
         signal: ctrl.current.signal,
       })
         .then((r) => r.json())
@@ -196,7 +196,7 @@ function Brief({
           ctrl.current.signal,
           AbortSignal.timeout(40000),
         ]),
-        headers: { "Content-Type": "application/json", "X-CityPulse": "1" },
+        headers: { "Content-Type": "application/json", "X-WorldSignal": "1" },
         body: JSON.stringify({
           events: items.map((r) => ({
             title: name(r).slice(0, 180),
@@ -219,7 +219,7 @@ function Brief({
   }
   function download() {
     const rows = [
-      "CityPulse / Situation brief",
+      "WorldSignal / Situation brief",
       fmt(now),
       stale.length
         ? "Sources unavailable or stale at export: " + stale.join(", ")
@@ -252,7 +252,7 @@ function Brief({
       }),
     );
     link.download =
-      "CityPulse-brief-" + new Date(now).toISOString().slice(0, 10) + ".txt";
+      "WorldSignal-brief-" + new Date(now).toISOString().slice(0, 10) + ".txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -628,7 +628,7 @@ function World() {
       <header>
         <div className="wordmark">
           <img src="./mark.svg" alt="" />
-          CityPulse
+          WorldSignal
         </div>
         <nav>
           {tabs.map(([t, Icon]) => (
@@ -686,7 +686,7 @@ function World() {
                 {!local && (
                   <a
                     className="demoLink"
-                    href="https://github.com/sekaikx/CityPulse#run-the-full-version"
+                    href="https://github.com/sekaikx/WorldSignal#run-the-full-version"
                     target="_blank"
                     rel="noreferrer"
                     title="Get the full ten-feed map on GitHub"
@@ -1230,7 +1230,7 @@ function World() {
             {
               brief: "Situation brief",
               layers: "Map layers",
-              guide: "Using CityPulse",
+              guide: "Using WorldSignal",
               sources: "Sources & coverage",
               watch: "Choose countries",
             }[dialog]

@@ -112,7 +112,7 @@ try {
       .getByText("Local only", { exact: true })
       .waitFor({ state: "attached" });
     assert.deepEqual(providerRequests, []);
-    assert.equal(await page.getByLabel("Ask CityPulse").count(), 0);
+    assert.equal(await page.getByLabel("Ask WorldSignal").count(), 0);
   }
   await click("Compare all hospital sites");
   await page.locator("article .entry").first().waitFor();

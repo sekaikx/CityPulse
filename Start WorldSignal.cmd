@@ -15,11 +15,11 @@ if not exist "dist\index.html" (
   call npm run build
   if errorlevel 1 goto failed
 )
-echo CityPulse is running locally. Leave this window open while you use the map.
+echo WorldSignal is running locally. Leave this window open while you use the map.
 call npm run preview -- --open --port 4173
 if errorlevel 1 goto failed
 exit /b 0
 :failed
-echo CityPulse did not start. Check the messages above.
+echo WorldSignal did not start. Check the messages above.
 pause
 exit /b 1

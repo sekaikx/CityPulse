@@ -40,7 +40,7 @@ async function fixture(t: TestContext, provider: typeof fetch, key = fakeKey) {
     const response = await fetch(origin + path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
-        "X-CityPulse": "1",
+        "X-WorldSignal": "1",
         origin,
         "Content-Type": "application/json",
         ...headers,
@@ -108,7 +108,7 @@ test("missing key, untrusted callers and invalid London pairs cost zero requests
     (await send(trip, { origin: "https://other.example" })).status,
     403,
   );
-  assert.equal((await send(undefined, { "X-CityPulse": "" })).status, 403);
+  assert.equal((await send(undefined, { "X-WorldSignal": "" })).status, 403);
   assert.equal(
     (await send(trip, { "Content-Type": "text/plain" })).status,
     400,

@@ -169,11 +169,11 @@ export function briefMiddleware(
     if (
       !loopback.has(req.socket.remoteAddress ?? "") ||
       !/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host ?? "") ||
-      req.headers["x-citypulse"] !== "1" ||
+      req.headers["x-worldsignal"] !== "1" ||
       ((req.method === "POST" || origin !== undefined) &&
         origin !== "http://" + host)
     )
-      return send(403, { error: "Use the local CityPulse window." });
+      return send(403, { error: "Use the local WorldSignal window." });
     key ??= loadKey();
     if (req.method === "GET") return send(200, { configured: !!key });
     if (

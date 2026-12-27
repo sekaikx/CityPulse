@@ -52,7 +52,7 @@ async function fixture(
       method: body === undefined ? "GET" : "POST",
       headers: {
         origin,
-        "X-CityPulse": "1",
+        "X-WorldSignal": "1",
         "Content-Type": "application/json",
         ...headers,
       },
@@ -110,7 +110,7 @@ test("only supplied records go to the provider and only the digest is returned",
     403,
   );
   assert.equal(
-    (await send({ events: [event] }, { "X-CityPulse": "0" })).status,
+    (await send({ events: [event] }, { "X-WorldSignal": "0" })).status,
     403,
   );
   assert.equal((await send({ events: [] })).status, 400);

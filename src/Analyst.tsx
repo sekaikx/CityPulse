@@ -104,7 +104,7 @@ export function useAnalyst(
       configure(false);
     else
       fetch("/api/analyst", {
-        headers: { "X-CityPulse": "1" },
+        headers: { "X-WorldSignal": "1" },
         signal: ctrl.signal,
       })
         .then((x) => x.json())
@@ -143,7 +143,7 @@ export function useAnalyst(
       if (!intent) {
         const response = await fetch("/api/analyst", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-CityPulse": "1" },
+          headers: { "Content-Type": "application/json", "X-WorldSignal": "1" },
           signal: controller.signal,
           body: JSON.stringify({
             question: q,
@@ -248,7 +248,7 @@ export function Command({ a, show }: { a: Analyst; show: () => void }) {
             ref={a.field}
             maxLength={600}
             disabled={a.busy}
-            aria-label="Ask CityPulse"
+            aria-label="Ask WorldSignal"
             value={a.question}
             onChange={(e) => a.write(e.target.value)}
             placeholder={
@@ -366,7 +366,7 @@ export function AnalystPanel({
   function copySummary() {
     if (!stats || !draft) return;
     const text = [
-      "CityPulse · London",
+      "WorldSignal · London",
       draft.start.name + " → " + draft.end.name,
       "Simulated closures · " + destinations,
       "Baseline · " + formatTrip(stats.before),

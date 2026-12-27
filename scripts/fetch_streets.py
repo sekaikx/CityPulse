@@ -23,7 +23,7 @@ def fetch(output):
     for name, query in [("roads", ROAD_QUERY), ("places", PLACE_QUERY)]:
         for host in ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]:
             try:
-                request = urllib.request.Request(host, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": "CityPulseMap/1.0 (London street data export)"})
+                request = urllib.request.Request(host, data=urllib.parse.urlencode({"data": query}).encode(), headers={"User-Agent": "WorldSignalMap/1.0 (London street data export)"})
                 with urllib.request.urlopen(request, timeout=200) as response:
                     data = response.read()
                 parsed = json.loads(data)

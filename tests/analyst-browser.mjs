@@ -71,7 +71,7 @@ try {
   await click("Analysis");
 
   await page
-    .getByLabel("Ask CityPulse")
+    .getByLabel("Ask WorldSignal")
     .fill(
       "Which hospitals take longer to reach if I also close Lambeth Bridge?",
     );
@@ -98,7 +98,7 @@ try {
   } else {
     // A failed request must retain the previous preview.
     failNext = true;
-    await page.getByLabel("Ask CityPulse").fill("Try another query");
+    await page.getByLabel("Ask WorldSignal").fill("Try another query");
     await click("Run analysis");
     await page.getByRole("alert").filter({ hasText: "Rate limit" }).waitFor();
     assert.match(await page.locator(".cutnames").innerText(), /Lambeth Bridge/);
@@ -109,7 +109,7 @@ try {
     .waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Analysis");
-  await page.getByLabel("Ask CityPulse").fill("");
+  await page.getByLabel("Ask WorldSignal").fill("");
   await snap("phone");
   assert.equal(
     await page.locator("body").evaluate((el) => el.scrollWidth),

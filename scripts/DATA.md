@@ -7,7 +7,7 @@ Street and place data © OpenStreetMap contributors, available under the
 The exports were retrieved from the Overpass API. The bundled street data
 records its OSM database timestamp in `date`.
 
-To regenerate with Python 3, from the CityPulse directory run
+To regenerate with Python 3, from the WorldSignal directory run
 
     python scripts/fetch_streets.py ../map-raw
     python scripts/build_streets.py ../map-raw/roads.json ../map-raw/places.json

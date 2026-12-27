@@ -1,16 +1,16 @@
-# CityPulse
+# WorldSignal
 
 **Track world events, compare reports and build a sourced briefing on one map.**
 
-[Open the map](https://sekaikx.github.io/CityPulse/) · [Download the full version](https://github.com/sekaikx/CityPulse/releases/latest) · [Quick start](#run-the-full-version) · [Report a problem](https://github.com/sekaikx/CityPulse/issues/new)
+[Open the map](https://sekaikx.github.io/WorldSignal/) · [Download the full version](https://github.com/sekaikx/WorldSignal/releases/latest) · [Quick start](#run-the-full-version) · [Report a problem](https://github.com/sekaikx/WorldSignal/issues/new)
 
-![Full CityPulse map showing clustered reports, market prices, the timeline and a searchable event feed](docs/monitor.png)
+![Full WorldSignal map showing clustered reports, market prices, the timeline and a searchable event feed](docs/monitor.png)
 
-CityPulse brings ten public feeds into one workspace. Follow a country, check what changed since you opened the map and export the reports behind your findings. The map and text exports work without an AI key.
+WorldSignal brings ten public feeds into one workspace. Follow a country, check what changed since you opened the map and export the reports behind your findings. The map and text exports work without an AI key.
 
 | Try it | What you get |
 | --- | --- |
-| [Browser demo](https://sekaikx.github.io/CityPulse/) | Five feeds covering earthquakes, natural hazards and internet disruptions. Includes watchlists, bookmarks, brief exports and city routes. |
+| [Browser demo](https://sekaikx.github.io/WorldSignal/) | Five feeds covering earthquakes, natural hazards and internet disruptions. Includes watchlists, bookmarks, brief exports and city routes. |
 | [Full version](#run-the-full-version) | All five demo feeds plus BBC World, The Guardian, UN News, IMF PortWatch and Yahoo Finance. Includes optional NVIDIA summaries. |
 
 ## Try an investigation
@@ -22,7 +22,7 @@ Choose **All** and search for Egypt or Suez. Use **+** to collect a passage esti
 ![Suez corridor with daily transit estimates for five passages](docs/trade.png)
 
 <details>
-<summary>More ways to use CityPulse</summary>
+<summary>More ways to use WorldSignal</summary>
 
 - **Follow a region.** Choose countries in Watchlist. The updated count appears when new or revised reports arrive during your session.
 - **Compare sources.** Select a numbered ring to review nearby reports. Matched USGS and EMSC earthquakes include both catalogue links.
@@ -34,13 +34,13 @@ Choose **All** and search for Egypt or Suez. Use **+** to collect a passage esti
 
 ## Run the full version
 
-Install [Node.js](https://nodejs.org/) 22.18 or later. On Windows, extract the [latest release](https://github.com/sekaikx/CityPulse/releases/latest) and double-click **Start CityPulse.cmd**. The first run installs dependencies and builds the app.
+Install [Node.js](https://nodejs.org/) 22.18 or later. On Windows, extract the [latest release](https://github.com/sekaikx/WorldSignal/releases/latest) and double-click **Start WorldSignal.cmd**. The first run installs dependencies and builds the app.
 
 For development on macOS, Linux or Windows, run
 
 ```sh
-git clone https://github.com/sekaikx/CityPulse.git
-cd CityPulse
+git clone https://github.com/sekaikx/WorldSignal.git
+cd WorldSignal
 npm ci
 npm run dev
 ```
@@ -58,7 +58,7 @@ The TypeScript adapters normalize public data into a shared report format. React
 
 ## Sources and limitations
 
-While open, CityPulse checks USGS and news every minute and other feeds every five minutes. Market results are cached for 15 minutes and shipping results for an hour. Providers may publish less frequently. Failed feeds retain previously loaded reports with a stale label. Coverage varies by provider.
+While open, WorldSignal checks USGS and news every minute and other feeds every five minutes. Market results are cached for 15 minutes and shipping results for an hour. Providers may publish less frequently. Failed feeds retain previously loaded reports with a stale label. Coverage varies by provider.
 
 | Source                                                | Data                                         |
 | ----------------------------------------------------- | -------------------------------------------- |
@@ -86,4 +86,4 @@ Run `node tests/affairs-browser.mjs` with the dev server running to check the co
 
 ## Software and data
 
-CityPulse adapts earthquake field mapping and matching from OSIRIS and natural-event parsing from Hermes OSINT Map. Their MIT notices and dependency licenses are in [THIRD_PARTY.txt](public/THIRD_PARTY.txt). Natural Earth map data is distributed through world-atlas. Public feed data remains subject to each provider's terms. City route data credits are in [scripts/DATA.md](scripts/DATA.md).
+WorldSignal adapts earthquake field mapping and matching from OSIRIS and natural-event parsing from Hermes OSINT Map. Their MIT notices and dependency licenses are in [THIRD_PARTY.txt](public/THIRD_PARTY.txt). Natural Earth map data is distributed through world-atlas. Public feed data remains subject to each provider's terms. City route data credits are in [scripts/DATA.md](scripts/DATA.md).

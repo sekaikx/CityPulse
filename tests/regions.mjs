@@ -61,7 +61,7 @@ try {
     assert.deepEqual(Object.keys(requests[0]).sort(), ["end", "start"]);
     assert.equal(await p.locator(".journeyTime").innerText(), initial);
   }
-  await click("How to use CityPulse");
+  await click("How to use WorldSignal");
   await snap("guide");
   await p.getByText("Choose a trip", { exact: true }).click();
   await p.getByLabel("Search start").fill("Heathrow Terminal 5");
@@ -113,7 +113,7 @@ try {
       "Pin outside mobile map",
     );
   }
-  await click("How to use CityPulse");
+  await click("How to use WorldSignal");
   await snap("guidephone");
   await click("Close");
   assert.equal(await p.locator("body").evaluate((n) => n.scrollWidth), 390);

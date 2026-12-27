@@ -180,7 +180,7 @@ export function parseMarket(
 async function get(url: string, kind: "text" | "json") {
   const r = await fetch(url, {
     signal: AbortSignal.timeout(12000),
-    headers: { "User-Agent": "CityPulse/1.0 public research dashboard" },
+    headers: { "User-Agent": "WorldSignal/1.0 public research dashboard" },
   });
   if (!r.ok) throw Error("Upstream HTTP " + r.status);
   return kind === "text" ? await r.text() : await r.json();

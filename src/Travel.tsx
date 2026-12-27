@@ -366,7 +366,7 @@ export function TrafficCheck({ plan, city }: { plan: Plan; city: City }) {
       return;
     const ctrl = new AbortController();
     fetch("/api/drive", {
-      headers: { "X-CityPulse": "1" },
+      headers: { "X-WorldSignal": "1" },
       signal: ctrl.signal,
     })
       .then((r) => r.json())
@@ -393,7 +393,7 @@ export function TrafficCheck({ plan, city }: { plan: Plan; city: City }) {
     try {
       const reply = await fetch("/api/drive", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-CityPulse": "1" },
+        headers: { "Content-Type": "application/json", "X-WorldSignal": "1" },
         body: JSON.stringify({ start, end }),
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(16000)]),
       });

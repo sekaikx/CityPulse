@@ -62,7 +62,7 @@ def build(data):
 if __name__ == "__main__":
     if sys.argv[1] == "--fetch":
         import urllib.request, urllib.parse
-        req = urllib.request.Request("https://overpass-api.de/api/interpreter", data=urllib.parse.urlencode({"data":QUERY}).encode(), headers={"User-Agent":"CityPulseMap/1.0"})
+        req = urllib.request.Request("https://overpass-api.de/api/interpreter", data=urllib.parse.urlencode({"data":QUERY}).encode(), headers={"User-Agent":"WorldSignalMap/1.0"})
         with urllib.request.urlopen(req, timeout=60) as response:
             data = json.load(response)
     else:

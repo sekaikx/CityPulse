@@ -16,7 +16,7 @@ def download(query):
     for host in HOSTS * 2:
         try:
             req = urllib.request.Request(host, data=urllib.parse.urlencode({"data": query}).encode(),
-                headers={"User-Agent": "CityPulseMap/1.0 (Helsinki map export)"})
+                headers={"User-Agent": "WorldSignalMap/1.0 (Helsinki map export)"})
             with urllib.request.urlopen(req, timeout=200) as response:
                 data = json.load(response)
             if "remark" in data:

@@ -97,7 +97,8 @@ export function readKey() {
     } catch {}
     const key = env.NVIDIA_API_KEY || file.NVIDIA_API_KEY;
     if (key) return key.trim();
-    if (!file.CITYPULSE_WINDOWS_KEY || process.platform !== "win32") return "";
+    const windowsKey = file.WORLDSIGNAL_WINDOWS_KEY || file.CITYPULSE_WINDOWS_KEY;
+    if (!windowsKey || process.platform !== "win32") return "";
     return execFileSync(
       "powershell.exe",
       [
@@ -107,7 +108,7 @@ export function readKey() {
         "$ErrorActionPreference='Stop';[void][Reflection.Assembly]::LoadWithPartialName('System.Security');$hex=[Console]::In.ReadToEnd().Trim();$bytes=[byte[]]::new($hex.Length/2);for($i=0;$i -lt $bytes.Length;$i++){$bytes[$i]=[Convert]::ToByte($hex.Substring(2*$i,2),16)};[Console]::Write([Text.Encoding]::Unicode.GetString([Security.Cryptography.ProtectedData]::Unprotect($bytes,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)))",
       ],
       {
-        input: file.CITYPULSE_WINDOWS_KEY,
+        input: windowsKey,
         encoding: "utf8",
         windowsHide: true,
         stdio: ["pipe", "pipe", "ignore"],
@@ -180,7 +181,7 @@ export async function requestIntent(
     return {
       status: response.status === 429 ? 429 : 502,
       error: [401, 403].includes(response.status)
-        ? "NVIDIA rejected the local API key. Update it and restart CityPulse."
+        ? "NVIDIA rejected the local API key. Update it and restart WorldSignal."
         : response.status === 429
           ? "NVIDIA rate limit reached. Wait a minute and retry."
           : "NVIDIA is unavailable. Retry later or use the local tools.",
@@ -218,10 +219,10 @@ export function middleware() {
     const host = req.headers.host || "";
     if (
       !/^(127\.0\.0\.1|localhost):\d+$/.test(host) ||
-      req.headers["x-citypulse"] !== "1" ||
+      req.headers["x-worldsignal"] !== "1" ||
       (req.method === "POST" && req.headers.origin !== "http://" + host)
     )
-      return send(403, { error: "Use the local CityPulse window." });
+      return send(403, { error: "Use the local WorldSignal window." });
     key ??= readKey();
     if (req.method === "GET") return send(200, { model, configured: !!key });
     if (

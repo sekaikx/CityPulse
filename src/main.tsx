@@ -572,8 +572,8 @@ function App({ city }: { city: City }) {
     );
     const a = document.createElement("a");
     a.download = html
-      ? "CityPulse-trip.html"
-      : "citypulse-" + area + ".geojson";
+      ? "WorldSignal-trip.html"
+      : "worldsignal-" + area + ".geojson";
     a.href = url;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -639,7 +639,7 @@ function App({ city }: { city: City }) {
       <header>
         <a className="brand" href="./" title="World monitor">
           <img src="./mark.svg" alt="" />
-          CityPulse
+          WorldSignal
         </a>
         <Region />
         <nav>
@@ -698,7 +698,7 @@ function App({ city }: { city: City }) {
           <Clock />
           <button
             className="guideButton"
-            aria-label="How to use CityPulse"
+            aria-label="How to use WorldSignal"
             onClick={() => modal("guide")}
           >
             <CircleHelp />
@@ -1255,7 +1255,7 @@ function App({ city }: { city: City }) {
         </Modal>
       )}
       {popup === "guide" && (
-        <Modal title="How to use CityPulse" close={() => modal(null)}>
+        <Modal title="How to use WorldSignal" close={() => modal(null)}>
           <Guide
             start={() => {
               modal(null);
@@ -1399,7 +1399,7 @@ async function start() {
         }
       } catch {}
     }
-    document.title = "CityPulse · " + areaName;
+    document.title = "WorldSignal · " + areaName;
     root.render(<App city={build(roads, places)} />);
   } catch (e) {
     root.render(
