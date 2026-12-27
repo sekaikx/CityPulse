@@ -1,4 +1,4 @@
-import type { Signal, Source, Point, Kind } from "./types.ts";
+import type { Signal, BaseSource as Source, Point, Kind } from "./types.ts";
 import { outages } from "./ioda.ts";
 
 // Earthquake adapters and cross-catalogue matching adapted from OSIRIS.

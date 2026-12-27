@@ -42,8 +42,14 @@ try {
     await p.locator(".filters").innerText(),
   );
   if (process.env.REQUIRE_ALL)
-    assert.match(await p.locator(".sourceBtn").innerText(), /^5 feeds/);
+    assert.match(
+      await p.locator(".sourceBtn").innerText(),
+      process.env.STATIC_WORLD ? /^5 feeds/ : /^10 feeds/,
+    );
   await snap("monitor");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await snap("combinedPhone");
+  await p.setViewportSize({ width: 1440, height: 900 });
   await click("24h");
   assert.equal(await p.locator(".bars button").count(), 24);
   await click("7d");
@@ -111,13 +117,16 @@ try {
   assert.ok(await p.locator(".world").evaluate((e) => e.scrollWidth <= 390));
   await p.evaluate(() => {
     const original = window.fetch.bind(window);
-    window.fetch = (input, init) => String(input).startsWith("https://")
-      ? Promise.reject(new TypeError("Network unavailable")) : original(input, init);
+    window.fetch = (input, init) =>
+      String(input).startsWith("https://") ||
+      String(input).startsWith("/api/affairs/")
+        ? Promise.reject(new TypeError("Network unavailable"))
+        : original(input, init);
   });
   await click("Refresh feeds");
   await p
     .locator(".sourceBtn")
-    .filter({ hasText: /0 of 5 feeds online/ })
+    .filter({ hasText: /0 of (5|10) feeds online/ })
     .waitFor();
   assert.match(await p.locator(".eventRow").first().innerText(), /Stale/);
   await p.locator('nav a[href="?area=london"]').click();

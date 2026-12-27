@@ -1,10 +1,15 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
+import { Routes } from "./Corridors";
 import { lands, position, xy } from "./atlas";
 import type { Signal, Point, Kind } from "./types";
 export const colors: Record<Kind, string> = {
+  News: "#99c5ff",
+  Conflict: "#ff7979",
+  Trade: "#5cdec1",
+  Markets: "#d6afff",
   Earthquake: "#ffa55d",
-  Internet: "#7acaff",
+  Internet: "#e4de8d",
   Fire: "#ff7566",
   Storm: "#bf9cff",
   Flood: "#5adccb",
@@ -50,20 +55,24 @@ const Land = memo(function Land({
   );
 });
 type Props = {
+  corridor?: number;
   rows: Signal[];
   selected?: Signal;
   country: string;
   watch: string[];
   open: (s: Signal) => void;
+  cluster: (items: Signal[]) => void;
   filter: (code: string) => void;
   focus?: { point: Point; zoom: number };
 };
 export default function AtlasMap({
+  corridor,
   rows,
   selected,
   country,
   watch,
   open,
+  cluster,
   filter,
   focus,
 }: Props) {
@@ -120,22 +129,32 @@ export default function AtlasMap({
     const p = position(r);
     return p ? [{ r, p: xy(p) }] : [];
   });
-  const groups = new Map<string, typeof markers>();
+  // Group close points in screen pixels. Never offset a point to fake a location.
+  const groups: (typeof markers)[] = [];
   for (const m of markers) {
-    const key = m.r.kind === "Internet" ? m.r.country! : m.r.id;
-    const g = groups.get(key) || [];
-    g.push(m);
-    groups.set(key, g);
+    const nearby = groups.find(
+      (g) => Math.hypot(g[0].p[0] - m.p[0], g[0].p[1] - m.p[1]) * scale < 21,
+    );
+    if (nearby) nearby.push(m);
+    else groups.push([m]);
   }
-  const pins = Array.from(groups.values())
+  const pins = groups
     .map((group) => ({
       ...(group.find((m) => m.r.id === selected?.id) || group[0]),
       count: group.length,
+      rows: group.map((m) => m.r),
+      kinds: [...new Set(group.map((m) => m.r.kind))],
     }))
     .sort(
       (a, b) =>
         Number(a.r.id === selected?.id) - Number(b.r.id === selected?.id),
     );
+  const activate = (id: string) => {
+    const pin = pins.find((p) => p.r.id === id);
+    if (!pin) return;
+    if (pin.count > 1) cluster(pin.rows);
+    else open(pin.r);
+  };
   const over = pins.find((m) => m.r.id === hover);
   const screen = ([x, y]: Point) => [
     w / 2 + (x - view.x) * scale,
@@ -215,7 +234,7 @@ export default function AtlasMap({
             code = d.target.closest("[data-code]")?.getAttribute("data-code");
           const row = rows.find((r) => r.id === mark);
           highlight(undefined);
-          if (row) open(row);
+          if (row) activate(row.id);
           else if (code) filter(country === code ? "" : code);
         }}
         onPointerLeave={() => {
@@ -269,6 +288,7 @@ export default function AtlasMap({
         >
           <rect width="1000" height="500" fill="url(#graticule)" />
           <Land country={country} watch={watch} />
+          {corridor !== undefined && <Routes index={corridor} />}
           {view.z < 2 &&
             labels.map(([s, x, y]) => (
               <text
@@ -318,10 +338,10 @@ export default function AtlasMap({
               />
             );
           })}
-          {pins.map(({ r, p, count }) => {
+          {pins.map(({ r, p, count, kinds }) => {
             const hot = selected?.id === r.id || hover === r.id;
             const color = colors[r.kind],
-              net = r.kind === "Internet",
+              net = r.kind === "Internet" || r.snapshot,
               radius = hot
                 ? 6
                 : w < 550
@@ -332,6 +352,17 @@ export default function AtlasMap({
             return (
               <g
                 data-event={r.id}
+                role="button"
+                tabIndex={0}
+                aria-label={
+                  count > 1 ? count + " reports near " + r.location : r.title
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    activate(r.id);
+                  }
+                }}
                 key={r.id}
                 transform={
                   "translate(" + p.join(" ") + ") scale(" + 1 / scale + ")"
@@ -340,35 +371,66 @@ export default function AtlasMap({
                 onPointerEnter={() => highlight(r.id)}
                 onPointerLeave={() => highlight(undefined)}
               >
-                <circle
-                  r={hot ? 17 : radius * 2.45}
-                  fill={color}
-                  fillOpacity={hot ? 0.22 : 0.13}
-                  stroke={color}
-                  strokeOpacity={hot ? 1 : 0.38}
-                />
-                {net ? (
-                  <rect
-                    x={-radius}
-                    y={-radius}
-                    width={2 * radius}
-                    height={2 * radius}
-                    fill={color}
-                    transform="rotate(45)"
-                    stroke="#091019"
-                  />
+                {count > 1 ? (
+                  <>
+                    <circle
+                      r={10}
+                      fill="#131c26"
+                      stroke="#141a21"
+                      strokeWidth={4}
+                    />
+                    {kinds.map((k, i) => (
+                      <circle
+                        key={k}
+                        r={9.3}
+                        fill="none"
+                        stroke={colors[k]}
+                        strokeWidth={2}
+                        pathLength={100}
+                        strokeDasharray={100 / kinds.length + " 100"}
+                        strokeDashoffset={(-100 * i) / kinds.length}
+                        transform="rotate(-90)"
+                      />
+                    ))}
+                    <text
+                      x={0}
+                      y={3.5}
+                      fontSize={10}
+                      fontWeight="600"
+                      textAnchor="middle"
+                      fill="#fff"
+                    >
+                      {count}
+                    </text>
+                  </>
                 ) : (
-                  <circle
-                    r={radius}
-                    fill={color}
-                    stroke="#141519"
-                    strokeWidth={1}
-                  />
-                )}
-                {count > 1 && view.z > 2 && (
-                  <text x={9} y={-7} fill="#eee" fontSize={11}>
-                    {count}
-                  </text>
+                  <>
+                    <circle
+                      r={hot ? 17 : radius * 2.45}
+                      fill={color}
+                      fillOpacity={hot ? 0.22 : 0.13}
+                      stroke={color}
+                      strokeOpacity={hot ? 1 : 0.38}
+                    />
+                    {net ? (
+                      <rect
+                        x={-radius}
+                        y={-radius}
+                        width={2 * radius}
+                        height={2 * radius}
+                        fill={color}
+                        transform="rotate(45)"
+                        stroke="#091019"
+                      />
+                    ) : (
+                      <circle
+                        r={radius}
+                        fill={color}
+                        stroke="#141519"
+                        strokeWidth={1}
+                      />
+                    )}
+                  </>
                 )}
                 {hot && (
                   <circle r="11" fill="none" stroke="#fff" strokeWidth="1.4" />
@@ -386,9 +448,17 @@ export default function AtlasMap({
             top: ty < 100 ? ty + 22 : ty - 90,
           }}
         >
-          <b>{over.r.kind === "Internet" ? over.r.location : over.r.title}</b>
+          <b>
+            {over.count > 1
+              ? over.count + " reports · " + over.kinds.join(", ")
+              : over.r.kind === "Internet"
+                ? over.r.location
+                : over.r.title}
+          </b>
           <span>
-            {over.r.metric} · {over.r.source}
+            {over.count > 1
+              ? "Select to review all reports"
+              : over.r.metric + " · " + over.r.source}
           </span>
         </div>
       )}

@@ -1,6 +1,8 @@
 # CityPulse
 
-A global public-event monitor for researchers and operations teams. Explore earthquakes, natural hazards and country-level internet disruption signals, verify source reports, follow countries and assemble a briefing.
+One map for world news, conflict reporting, natural hazards, internet anomalies, maritime traffic and markets. Check what changed in a country and export a briefing with the original sources.
+
+![CityPulse map with the integrated event feed](docs/monitor.png)
 
 ## Start
 
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. The world monitor opens by default. **City routes** opens the existing London and Helsinki planner. **World affairs** opens news, commercial passage trends and market snapshots. The affairs feeds require the local server.
+Open the local address printed by Vite. The world monitor opens by default. **City routes** opens the existing London and Helsinki planner. On Windows, double-click **Start CityPulse.cmd** to start the full version. Old World Affairs links now open the same map.
 
 ## Investigate a report
 
@@ -23,15 +25,19 @@ Open the local address printed by Vite. The world monitor opens by default. **Ci
 
 The in-app Guide explains these steps. Watchlists and saved reports stay in local browser storage.
 
-## World affairs
+## Using the map
 
-Open World affairs from the top navigation. Filter headlines by Conflict or Trade, search publishers and bookmark stories. Conflict tags use headline keywords and do not establish verified incidents. Select a passage on the Trade routes map or list to inspect daily transit counts and the prior median. Markets shows indices, individual stocks, commodities and currency snapshots with timestamps.
+- Choose one topic above the map or use **Layers** to combine several. A numbered ring groups nearby reports at the current zoom. Select a ring to list its reports, then open one to inspect the source.
+- Click a country to focus on it. Headlines appear at the first recognized country mentioned, and are searchable under all matched countries. These placements are approximate. **Feed only** shows reports with no reliable map position. Conflict tags are keyword matches and do not verify an incident.
+- Choose **Trade** to explore three illustrative commercial corridors. Select a passage to compare its latest transit count against the median of up to 30 earlier observations. Traffic at different passages can include the same ships.
+- Select **Markets** or a ticker symbol to inspect price history and the observation time. Markers represent market cities. The time range applies to events. Market and shipping snapshots remain visible until you select a timeline bar.
+- The **updated** count appears when the app detects new or revised reports after your initial load. Select it to review the changes, then mark them read. Changes are tracked for the current session.
 
 News links come from BBC World, The Guardian and UN News RSS feeds. Transit estimates come from [IMF PortWatch](https://portwatch.imf.org/) using UN Global Platform and Kpler data. They are delayed and can be revised. The map marks approximate passage reference points and does not track ships. Quotes use Yahoo Finance chart endpoints and may be delayed or unavailable. Review provider terms before redistributing data. The static build cannot serve the affairs API, so use the local server for this view.
 
 ## Sources and limitations
 
-The browser checks feeds every five minutes. Failed feeds retain previously loaded reports with a stale label. Coverage varies by provider.
+While open, CityPulse checks USGS and news every minute and other feeds every five minutes. Market results are cached for 15 minutes and shipping results for an hour. Providers may publish less frequently. Failed feeds retain previously loaded reports with a stale label. Coverage varies by provider.
 
 | Source                                                | Data                                         |
 | ----------------------------------------------------- | -------------------------------------------- |
@@ -55,7 +61,7 @@ npm run test:world
 npm run build:static
 ```
 
-Run `node tests/affairs-browser.mjs` with the dev server running to check the affairs view against live feeds. Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all five feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
+Run `node tests/affairs-browser.mjs` with the dev server running to check the combined map, country clusters, corridors, market data and mixed briefs against live feeds. Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all five feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
 
 ## Software and data
 

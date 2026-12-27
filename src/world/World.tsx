@@ -10,6 +10,9 @@ import {
 import {
   Globe2,
   Newspaper,
+  Ship,
+  TrendingUp,
+  Flag,
   Bookmark,
   Eye,
   Search,
@@ -40,15 +43,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./world.css";
-import {
-  sources,
-  day,
-  providers,
-  merge,
-  loadSource,
-  safeUrl,
-  distance,
-} from "./feeds";
+import { day, safeUrl, distance } from "./feeds";
 import {
   countryName,
   belongs,
@@ -60,7 +55,15 @@ import {
 import AtlasMap, { colors } from "./AtlasMap";
 import type { Signal, Point, Source, Kind } from "./types";
 
+import { useWorld, sources, providers, local, match } from "./useWorld";
+import { story } from "./context";
+import { corridors, CorridorMenu, Trend } from "./Corridors";
+import "./unified.css";
 const icons = {
+  News: Newspaper,
+  Conflict: Flag,
+  Trade: Ship,
+  Markets: TrendingUp,
   Earthquake: Activity,
   Internet: WifiOff,
   Fire: Flame,
@@ -104,77 +107,6 @@ function useLocal<T>(key: string, valid: (x: any) => boolean) {
     }
   }
   return [items, save, failed] as const;
-}
-type Status = {
-  items: Signal[];
-  checked: number;
-  error: boolean;
-  busy: boolean;
-};
-function useWorld() {
-  const [feeds, set] = useState<Record<Source, Status>>(
-    () =>
-      Object.fromEntries(
-        sources.map((s) => [
-          s,
-          { items: [] as Signal[], checked: 0, error: false, busy: true },
-        ]),
-      ) as Record<Source, Status>,
-  );
-  const request = useRef<AbortController | null>(null);
-  const [now, tick] = useState(Date.now);
-  const refresh = useCallback(() => {
-    request.current?.abort();
-    const ctrl = (request.current = new AbortController()),
-      n = Date.now();
-    tick(n);
-    for (const source of sources) {
-      const update = (patch: Partial<Status>) => {
-        if (!ctrl.signal.aborted)
-          set((old) => ({ ...old, [source]: { ...old[source], ...patch } }));
-      };
-      update({ busy: true });
-      loadSource(
-        source,
-        n,
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(20000)]),
-      )
-        .then((items) =>
-          update({
-            items: items.map(locate),
-            checked: Date.now(),
-            busy: false,
-            error: false,
-          }),
-        )
-        .catch(() => update({ error: true, busy: false }));
-    }
-  }, []);
-  useEffect(() => {
-    refresh();
-    const poll = setInterval(refresh, 300000),
-      clock = setInterval(() => tick(Date.now()), 30000);
-    return () => {
-      request.current?.abort();
-      clearInterval(poll);
-      clearInterval(clock);
-    };
-  }, [refresh]);
-  const all = useMemo(
-    () =>
-      merge(sources.flatMap((s) => feeds[s].items)).filter(
-        (r) => r.time >= now - 7 * day,
-      ),
-    [feeds, now],
-  );
-  return {
-    all,
-    feeds,
-    refresh,
-    now,
-    busy: sources.some((s) => feeds[s].busy),
-    ok: sources.filter((s) => feeds[s].checked && !feeds[s].error).length,
-  };
 }
 function Dialog({
   title,
@@ -380,18 +312,27 @@ function Brief({
 type Tab = "Monitor" | "Watchlist" | "Saved";
 type Focus = { point: Point; zoom: number };
 function World() {
-  const { all, now, feeds, busy, ok, refresh } = useWorld();
+  const { all, now, feeds, busy, ok, refresh, active, changed, clearChanges } =
+    useWorld();
+  const [corridor, setCorridor] = useState(-1);
+  const [group, groupBy] = useState<string[]>([]);
+  const [onlyNew, showNew] = useState(false);
+  const [layers, setLayers] = useState<Kind[]>([]);
+  const [unmapped, showUnmapped] = useState(false);
   const [tab, switchTab] = useState<Tab>("Monitor"),
     [query, search] = useState(""),
     [country, setCountry] = useState(""),
     [days, range] = useState(7),
-    [kind, category] = useState<Kind | "">(""),
-    [selected, select] = useState<Signal>(),
+    [opened, select] = useState<Signal>(),
     [focus, aim] = useState<Focus>(),
     [bin, selectBin] = useState<number>(),
-    [dialog, show] = useState<"guide" | "sources" | "watch" | "brief" | null>(
-      null,
-    );
+    [dialog, show] = useState<
+      "layers" | "guide" | "sources" | "watch" | "brief" | null
+    >(null);
+  const selected =
+    opened && tab !== "Saved"
+      ? (all.find((row) => row.id === opened.id) ?? opened)
+      : opened;
   const [saved, save, failed] = useLocal<Signal>(
     "citypulse.reports.v1",
     (v) =>
@@ -406,6 +347,35 @@ function World() {
     "citypulse.countries.v1",
     (v) => typeof v === "string" && centers.has(v),
   );
+  useEffect(() => {
+    // Preserve bookmarks from the former standalone headlines page.
+    try {
+      const old = JSON.parse(localStorage.getItem("cp-news-bookmarks") || "[]");
+      if (!Array.isArray(old) || localStorage.getItem("cp-news-imported"))
+        return;
+      const imported = old
+        .filter(
+          (n) =>
+            n &&
+            typeof n.title === "string" &&
+            ["BBC World", "The Guardian", "UN News"].includes(n.source) &&
+            safeUrl(n.url) &&
+            Number.isFinite(n.time),
+        )
+        .map((n) => story(n, match, countryName));
+      if (imported.length) {
+        const combined = [
+          ...saved,
+          ...imported.filter((r) => !saved.some((a) => a.id === r.id)),
+        ];
+        localStorage.setItem("citypulse.reports.v1", JSON.stringify(combined));
+        save(combined);
+        localStorage.setItem("cp-news-imported", "1");
+      }
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, []);
   const [picked, pickReports] = useState<Signal[]>([]);
   const [brief, collect] = useState<Signal[]>([]),
     [created, stamp] = useState(now),
@@ -417,7 +387,8 @@ function World() {
   const words = query.toLowerCase().trim().split(/\s+/);
   const pool = (tab === "Saved" ? saved : all).filter(
     (r) =>
-      (tab === "Saved" || r.time >= start) &&
+      (tab === "Saved" || r.snapshot || r.time >= start) &&
+      (!onlyNew || changed.has(r.id)) &&
       (tab !== "Watchlist" || watch.some((c) => belongs(r, c))) &&
       (!country || belongs(r, country)) &&
       words.every((word) =>
@@ -427,6 +398,7 @@ function World() {
           r.source,
           r.location,
           r.metric,
+          r.topic,
           countryName(r.country),
           r.country,
           r.countries?.map(countryName).join(" "),
@@ -437,19 +409,61 @@ function World() {
           .includes(word),
       ),
   );
-  const filtered = pool.filter((r) => !kind || kind === r.kind);
+  const showRoutes =
+    layers.length === 1 && layers[0] === "Trade" && tab === "Monitor";
+  const route = showRoutes ? corridors[corridor] : undefined;
+  const filtered = pool.filter(
+    (r) =>
+      (!route || route.passages.some((n) => r.id === "trade:chokepoint" + n)) &&
+      (!layers.length || layers.includes(r.kind)) &&
+      (!unmapped || !position(r)),
+  );
+  const onlySnapshots =
+    filtered.length > 0 && filtered.every((r) => r.snapshot);
+  const newCount = all.filter((r) => changed.has(r.id)).length;
   const slot = (r: Signal) =>
     Math.max(0, Math.min(counts - 1, Math.floor((r.time - start) / slice)));
-  const shown = filtered.filter((r) => bin === undefined || slot(r) === bin);
+  const shown = filtered.filter(
+    (r) => bin === undefined || (!r.snapshot && slot(r) === bin),
+  );
+  const inGroup = group.length
+    ? shown.filter((r) => group.includes(r.id))
+    : shown;
+  const missing = shown.filter((r) => !position(r)).length;
+  const mappedRows = country
+    ? shown.map((row) =>
+        row.countries?.includes(country) && !row.point
+          ? { ...row, country }
+          : row,
+      )
+    : shown;
+  const marketRows = shown.filter((r) => r.kind === "Markets");
+  function clearFocus() {
+    setCorridor(-1);
+    groupBy([]);
+    select(undefined);
+    selectBin(undefined);
+    showUnmapped(false);
+    listRef.current?.scrollTo(0, 0);
+  }
+  function setLayer(k?: Kind) {
+    setLayers(k && !(layers.length === 1 && layers[0] === k) ? [k] : []);
+    clearFocus();
+    close();
+  }
   const bars = Array.from(
     { length: counts },
-    (_, i) => filtered.filter((r) => slot(r) === i).length,
+    (_, i) => filtered.filter((r) => !r.snapshot && slot(r) === i).length,
   );
   const max = Math.max(1, ...bars);
   const empty = tab === "Watchlist" && !watch.length;
   function reset() {
+    setCorridor(-1);
     select(undefined);
-    category("");
+    setLayers([]);
+    groupBy([]);
+    showNew(false);
+    showUnmapped(false);
     search("");
     selectBin(undefined);
     setCountry("");
@@ -463,17 +477,22 @@ function World() {
   }
   function choose(c: string) {
     if (c && tab === "Watchlist" && !watch.includes(c)) switchTab("Monitor");
-    reset();
+    clearFocus();
     setCountry(c);
     const p = centers.get(c);
-    if (p) aim({ point: p, zoom: 3 });
+    aim(p ? { point: p, zoom: 3 } : undefined);
   }
   function toggle(c: string) {
     follow(watch.includes(c) ? watch.filter((a) => a !== c) : [c, ...watch]);
   }
   function open(r: Signal) {
     select(r);
-    const p = position(r);
+    if (!group.includes(r.id)) groupBy([]);
+    const p = position(
+      country && r.countries?.includes(country) && !r.point
+        ? { ...r, country }
+        : r,
+    );
     aim(p ? { point: p, zoom: r.kind === "Internet" ? 3 : 4 } : undefined);
     listRef.current?.scrollTo(0, 0);
   }
@@ -509,7 +528,7 @@ function World() {
               belongs(e, selected.country),
           ),
         ]
-      : shown;
+      : inGroup;
     collect((picked.length ? picked : related).slice(0, 8));
     stamp(Date.now());
     show("brief");
@@ -526,27 +545,28 @@ function World() {
         )
         .slice(0, 5)
     : [];
-  const unavailable = sources.filter(
-    (s) => feeds[s].error || !feeds[s].checked,
-  );
+  const unavailable = active.filter((s) => feeds[s].error || !feeds[s].checked);
   const tabs = [
     ["Monitor", Globe2],
     ["Watchlist", Eye],
     ["Saved", Bookmark],
   ] as const;
 
-  const enabled = !!picked.length || !!selected || !!shown.length;
-  const feedTitle =
-    tab === "Monitor"
-      ? "Event feed"
-      : tab === "Watchlist"
-        ? "Watchlist"
-        : "Saved reports";
+  const enabled = !!picked.length || !!selected || !!inGroup.length;
+  const feedTitle = group.length
+    ? "Map selection"
+    : onlyNew
+      ? "New & updated"
+      : tab === "Monitor"
+        ? "Event feed"
+        : tab === "Watchlist"
+          ? "Watchlist"
+          : "Saved reports";
   const card = (r: Signal) => {
     const Icon = icons[r.kind],
       active = saved.some((s) => s.id === r.id);
     return (
-      <div className="eventRow" key={r.id}>
+      <div className="eventRow" key={r.id} data-kind={r.kind}>
         <button className="rowOpen" onClick={() => open(r)}>
           <span className="badgeIcon" style={{ color: colors[r.kind] }}>
             <Icon />
@@ -556,7 +576,14 @@ function World() {
               <span style={{ color: colors[r.kind] }}>
                 {r.kind === "Internet" ? "Connectivity" : r.kind}
               </span>{" "}
-              <time title={fmt(r.time)}>{since(r.time, now)}</time>
+              {changed.has(r.id) && tab !== "Saved" && (
+                <em className="newFlag">Updated</em>
+              )}
+              <time title={fmt(r.time)}>
+                {r.kind === "Trade"
+                  ? fmt(r.time).slice(0, 10)
+                  : since(r.time, now)}
+              </time>
             </span>
             <b>{name(r)}</b>
             <span className="meta">
@@ -608,10 +635,9 @@ function World() {
               )}
             </button>
           ))}
-          <a href="?view=affairs">
-            <Newspaper />
-            World affairs
-          </a>
+          <button onClick={() => show("layers")} aria-label="Map layers">
+            <Layers /> Layers{layers.length ? " · " + layers.length : ""}
+          </button>
           <a href="?area=london">
             <Route />
             City routes
@@ -652,54 +678,66 @@ function World() {
                       : "World monitor"}
               </h1>
               <button className="sourceBtn" onClick={() => show("sources")}>
-                <i className={busy ? "checking" : ok < 5 ? "partial" : ""} />
+                <i
+                  className={
+                    busy ? "checking" : ok < active.length ? "partial" : ""
+                  }
+                />
                 {busy
                   ? "Updating feeds"
-                  : ok === 5
-                    ? "5 feeds online"
-                    : ok + " of 5 feeds online"}
+                  : ok === active.length
+                    ? active.length + " feeds online"
+                    : ok + " of " + active.length + " feeds online"}
                 <span>·</span>
-                {fmt(now).slice(11)} <ChevronDown />
+                {ok
+                  ? "Checked " +
+                    fmt(Math.max(...active.map((s) => feeds[s].checked))).slice(
+                      11,
+                    )
+                  : "Sources"}{" "}
+                <ChevronDown />
               </button>
             </div>
-            {tab !== "Saved" && (
-              <div className="range">
-                {[1, 3, 7].map((n) => (
-                  <button
-                    key={n}
-                    aria-pressed={days === n}
-                    onClick={() => {
-                      range(n);
-                      selectBin(undefined);
-                      close();
-                    }}
-                  >
-                    {n === 1 ? "24h" : n === 3 ? "72h" : "7d"}
-                  </button>
-                ))}
-              </div>
-            )}
+            {tab !== "Saved" &&
+              (onlySnapshots ? (
+                <small className="snapshotNote">Latest snapshots</small>
+              ) : (
+                <div
+                  className="range"
+                  title="Time filters apply to events. Trade and markets show their latest snapshots."
+                >
+                  {[1, 3, 7].map((n) => (
+                    <button
+                      key={n}
+                      aria-pressed={days === n}
+                      onClick={() => {
+                        groupBy([]);
+                        range(n);
+                        selectBin(undefined);
+                        close();
+                      }}
+                    >
+                      {n === 1 ? "24h" : n === 3 ? "72h" : "7d"}
+                    </button>
+                  ))}
+                </div>
+              ))}
           </div>
           <div className="filters">
             <button
-              className={!kind ? "current" : ""}
-              onClick={() => {
-                category("");
-                close();
-              }}
+              className={!layers.length ? "current" : ""}
+              onClick={() => setLayer()}
             >
               All <em>{pool.length}</em>
             </button>
             {kinds.map((k) => {
               const n = pool.filter((r) => r.kind === k).length;
-              return n > 0 || kind === k ? (
+              return n || layers.includes(k) ? (
                 <button
                   key={k}
-                  className={kind === k ? "current" : ""}
-                  onClick={() => {
-                    category(kind === k ? "" : k);
-                    close();
-                  }}
+                  aria-pressed={layers.includes(k)}
+                  className={layers.includes(k) ? "current" : ""}
+                  onClick={() => setLayer(k)}
                 >
                   <i style={{ background: colors[k] }} />
                   {k} <em>{n}</em>
@@ -707,8 +745,26 @@ function World() {
               ) : null;
             })}
           </div>
+          {showRoutes && (
+            <CorridorMenu
+              index={corridor}
+              choose={(i) => {
+                clearFocus();
+                setCorridor(i);
+                aim(undefined);
+                search("");
+                setCountry("");
+              }}
+            />
+          )}
           <AtlasMap
-            rows={shown}
+            corridor={showRoutes ? corridor : undefined}
+            cluster={(items) => {
+              select(undefined);
+              groupBy(items.map((r) => r.id));
+              listRef.current?.scrollTo(0, 0);
+            }}
+            rows={mappedRows}
             selected={selected}
             watch={watch}
             country={country}
@@ -723,17 +779,48 @@ function World() {
                 {watch.includes(country) ? "Watching" : "Watch"}{" "}
                 {countryName(country)}
               </button>
+              {(country === "GB" || country === "FI") && (
+                <a href={"?area=" + (country === "GB" ? "london" : "helsinki")}>
+                  {country === "GB" ? "London" : "Helsinki"} routes ↗
+                </a>
+              )}
               <button aria-label="Clear country" onClick={() => choose("")}>
                 <X />
               </button>
             </div>
           )}
-          {tab !== "Saved" && (
+          {marketRows.length > 0 && (
+            <div className="ticker" aria-label="Market snapshots">
+              <span className="tickerLabel">
+                {feeds["Yahoo Finance"].error
+                  ? "Stale quotes"
+                  : "Markets · delayed"}
+              </span>
+              {marketRows.map((r) => (
+                <button
+                  key={r.id}
+                  title={fmt(r.time) + " · May be delayed"}
+                  onClick={() => open(r)}
+                >
+                  <b>
+                    {r.topic === "Stocks"
+                      ? r.title.split(" · ").at(-1)
+                      : r.title.split(" · ")[0]}
+                  </b>{" "}
+                  {r.metric.split(" · ")[0]}{" "}
+                  <span className={(r.change ?? 0) < 0 ? "loss" : "gain"}>
+                    {r.metric.split(" · ")[1]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {tab !== "Saved" && (!onlySnapshots || bin !== undefined) && (
             <div className="timeline">
               <div className="flexRow">
                 <b>
                   {bin === undefined
-                    ? "Report activity"
+                    ? "Events over time"
                     : fmt(start + bin * slice) +
                       " – " +
                       fmt(start + (bin + 1) * slice)}
@@ -762,6 +849,7 @@ function World() {
                     aria-pressed={i === bin}
                     aria-label={fmt(start + slice * i) + " · " + n + " reports"}
                     onClick={() => {
+                      groupBy([]);
                       selectBin(i === bin ? undefined : i);
                       close();
                     }}
@@ -797,7 +885,7 @@ function World() {
                 </button>
               ) : (
                 <h2>
-                  {feedTitle} <em>{shown.length}</em>
+                  {feedTitle} <em>{inGroup.length}</em>
                 </h2>
               )}
               <div className="railTools">
@@ -832,12 +920,61 @@ function World() {
                   placeholder="Search places, events or sources"
                   value={query}
                   onChange={(e) => {
+                    groupBy([]);
                     search(e.target.value);
                     selectBin(undefined);
                     listRef.current?.scrollTo(0, 0);
                   }}
                 />
               </label>
+            )}
+            {!selected && route && (
+              <p className="routeHint">
+                {route.label} · {inGroup.length} passage estimates. Counts can
+                include the same ship at different passages.
+              </p>
+            )}
+            {!selected && (
+              <div className="scope">
+                {group.length > 0 ? (
+                  <button onClick={() => groupBy([])}>
+                    Clear selection <X />
+                  </button>
+                ) : (
+                  <>
+                    <span>{shown.length - missing} mapped</span>
+                    {(missing > 0 || unmapped) && (
+                      <button
+                        aria-pressed={unmapped}
+                        onClick={() => showUnmapped(!unmapped)}
+                      >
+                        {unmapped ? "Show mapped too" : missing + " feed only"}
+                      </button>
+                    )}
+                    {tab !== "Saved" && (newCount > 0 || onlyNew) && (
+                      <button
+                        aria-pressed={onlyNew}
+                        onClick={() => {
+                          showNew(!onlyNew);
+                          selectBin(undefined);
+                        }}
+                      >
+                        {onlyNew ? "Show all" : newCount + " updated"}
+                      </button>
+                    )}
+                    {onlyNew && (
+                      <button
+                        onClick={() => {
+                          clearChanges();
+                          showNew(false);
+                        }}
+                      >
+                        Mark read
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             )}
             {!selected && tab === "Watchlist" && !empty && (
               <div className="watchTags">
@@ -874,12 +1011,47 @@ function World() {
                     : selected.source === "GDACS"
                       ? "Updated · "
                       : ""}
-                  {fmt(selected.time)}
+                  {selected.kind === "Trade"
+                    ? fmt(selected.time).slice(0, 10) + " · Daily estimate"
+                    : fmt(selected.time)}
+                  {feeds[selected.source].error ? " · Stale" : ""}
                 </time>
                 <div className="reading">
                   <strong>{selected.metric}</strong>
                   <p>{selected.detail}</p>
-                  {selected.point ? (
+                  <Trend row={selected} />
+                  {selected.history && selected.history.length > 0 && (
+                    <details className="history" open>
+                      <summary>
+                        {selected.kind === "Trade"
+                          ? "Daily transits"
+                          : "Recent closes"}{" "}
+                        · {selected.history.length} observations
+                      </summary>
+                      <div>
+                        {selected.history
+                          .slice()
+                          .reverse()
+                          .map((h) => (
+                            <div key={h.label}>
+                              <span>{h.label}</span>
+                              <b>
+                                {Number(h.value.toFixed(5)).toLocaleString(
+                                  "en-US",
+                                  { maximumFractionDigits: 5 },
+                                )}
+                              </b>
+                            </div>
+                          ))}
+                      </div>
+                    </details>
+                  )}
+                  {selected.snapshot ? (
+                    <small>
+                      {selected.location} ·{" "}
+                      {selected.point ? "Reference location" : "Feed only"}
+                    </small>
+                  ) : selected.point ? (
                     <small>
                       <MapPin />
                       {selected.point[1].toFixed(3)}°,{" "}
@@ -887,7 +1059,14 @@ function World() {
                     </small>
                   ) : (
                     <small>
-                      Country-level reading · representative map point
+                      {position(selected)
+                        ? "Country-level marker · " +
+                          countryName(
+                            country && selected.countries?.includes(country)
+                              ? country
+                              : selected.country,
+                          )
+                        : "Feed only · no reliable location"}
                     </small>
                   )}
                 </div>
@@ -914,6 +1093,23 @@ function World() {
                     </button>
                   )}
                 </div>
+                {selected.countries && selected.countries.length > 1 && (
+                  <div className="watchTags">
+                    {selected.countries
+                      .filter((c) => centers.has(c))
+                      .map((c) => (
+                        <button
+                          key={c}
+                          onClick={() => {
+                            go("Monitor");
+                            choose(c);
+                          }}
+                        >
+                          {countryName(c)} ↗
+                        </button>
+                      ))}
+                  </div>
+                )}
                 <h3>Original sources</h3>
                 <Evidence r={selected} />
                 {selected.links?.length && (
@@ -922,25 +1118,27 @@ function World() {
                     Check both reports for differences.
                   </p>
                 )}
-                {selected.kind !== "Internet" && selected.point && (
-                  <a
-                    className="link"
-                    rel="noreferrer"
-                    target="_blank"
-                    href={
-                      "https://www.openstreetmap.org/?mlat=" +
-                      selected.point[1] +
-                      "&mlon=" +
-                      selected.point[0] +
-                      "#map=9/" +
-                      selected.point[1] +
-                      "/" +
-                      selected.point[0]
-                    }
-                  >
-                    Inspect location on OpenStreetMap <ArrowUpRight />
-                  </a>
-                )}
+                {!selected.snapshot &&
+                  selected.kind !== "Internet" &&
+                  selected.point && (
+                    <a
+                      className="link"
+                      rel="noreferrer"
+                      target="_blank"
+                      href={
+                        "https://www.openstreetmap.org/?mlat=" +
+                        selected.point[1] +
+                        "&mlon=" +
+                        selected.point[0] +
+                        "#map=9/" +
+                        selected.point[1] +
+                        "/" +
+                        selected.point[0]
+                      }
+                    >
+                      Inspect location on OpenStreetMap <ArrowUpRight />
+                    </a>
+                  )}
                 {related.length > 0 && (
                   <>
                     <h3>In the same country or within 400 km</h3>
@@ -967,8 +1165,8 @@ function World() {
                   Choose countries
                 </button>
               </div>
-            ) : shown.length ? (
-              shown.map(card)
+            ) : inGroup.length ? (
+              inGroup.map(card)
             ) : (
               <div className="empty">
                 <Radio />
@@ -1001,7 +1199,9 @@ function World() {
           </div>
           <button className="sourceFooter" onClick={() => show("sources")}>
             <Radio />
-            {!busy && ok < 5 ? "Check feed availability" : "Sources & coverage"}
+            {!busy && ok < active.length
+              ? "Check feed availability"
+              : "Sources & coverage"}
             <ChevronRight />
           </button>
         </aside>
@@ -1011,6 +1211,7 @@ function World() {
           title={
             {
               brief: "Situation brief",
+              layers: "Map layers",
               guide: "Using CityPulse",
               sources: "Sources & coverage",
               watch: "Choose countries",
@@ -1065,14 +1266,67 @@ function World() {
           {dialog === "brief" && (
             <Brief items={brief} now={created} stale={unavailable} />
           )}
+          {dialog === "layers" && (
+            <>
+              <p>
+                Combine layers on the map and in the feed. Use the row above the
+                map to isolate a single layer.
+              </p>
+              <div className="layerGrid">
+                {kinds.map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={!layers.length || layers.includes(k)}
+                    onClick={() => {
+                      const current = layers.length ? layers : kinds;
+                      const next = current.includes(k)
+                        ? current.filter((x) => x !== k)
+                        : [...current, k];
+                      if (!next.length) return;
+                      setLayers(next.length === kinds.length ? [] : next);
+                      clearFocus();
+                      close();
+                    }}
+                  >
+                    <i style={{ background: colors[k] }} />
+                    {k}
+                    <em>{pool.filter((r) => r.kind === k).length}</em>
+                    {(!layers.length || layers.includes(k)) && <Check />}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Trade and market layers show the latest available snapshots.
+                Time ranges apply to events. Select a timeline bar to see events
+                alone.
+              </p>
+              <div className="briefActions">
+                <button className="edgeBtn" onClick={() => setLayer()}>
+                  All layers
+                </button>
+                <button className="whiteBtn" onClick={() => show(null)}>
+                  View map
+                </button>
+              </div>
+            </>
+          )}
           {dialog === "sources" && (
             <>
               <p>
-                Checks every five minutes while open. Report timestamps come
-                from the feeds. If a request fails, previously loaded records
-                may remain visible and are marked stale.
+                Headlines and USGS refresh every minute. Other layers are
+                checked every five minutes while open. Market data is cached for
+                15 minutes and maritime estimates for an hour. Report timestamps
+                come from the feeds. If a request fails, previously loaded
+                records may remain visible and are marked stale.
               </p>
-              {sources.map((s) => (
+              {!local && (
+                <p>
+                  The static version supports five event feeds. Use the local
+                  server for news, conflict reporting, transit counts and
+                  markets.
+                </p>
+              )}
+              {active.map((s) => (
                 <div className="feedLine" key={s}>
                   <div className="flexRow">
                     <b>{s}</b>
@@ -1126,23 +1380,38 @@ function World() {
                 time range to narrow results. Drag to pan, zoom with + and −,
                 and use the corners icon to reset the map.
               </p>
+              <p>
+                Numbered rings group nearby reports. Select a ring to review the
+                list. Use Layers to combine topics. Feed only shows stories
+                without a clear map location.
+              </p>
               <h3>2 · Verify the event</h3>
               <p>
                 Open a marker or row for the observation time, evidence and
                 nearby reports. Check the original sources before sharing.
-                Internet signals cover entire countries.
+                Internet signals cover entire countries. News markers reflect
+                country mentions, and conflict tags use headline keywords. Trade
+                and market diamonds show dated snapshots. Select a ticker symbol
+                to see its timestamp and price history.
+              </p>
+              <p>
+                Choose Trade to compare three illustrative shipping corridors.
+                Select a route to see its passage counts. Lines illustrate
+                connections and do not track individual ships.
               </p>
               <h3>3 · Follow changes</h3>
               <p>
                 Open Watchlist to choose countries. A bookmark saves a copy of a
-                report in your browser. The monitor refreshes every five minutes
-                while open.
+                report in your browser. News and USGS refresh every minute,
+                other feeds every five minutes. Use the updated count to review
+                changes since you opened the page.
               </p>
               <h3>4 · Create a brief</h3>
               <p>
                 Export up to eight reports from the filtered list. For your own
-                selection, bookmark them and create a brief from Saved. An open
-                report starts a brief with that event and others in its country.
+                selection, tap + next to each row and choose Create brief. An
+                open report starts a brief with that event and others in its
+                country.
               </p>
               <button className="edgeBtn" onClick={() => show("sources")}>
                 Check sources <ChevronRight />

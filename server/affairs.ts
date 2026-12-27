@@ -4,7 +4,6 @@ import type {
   FeedResult,
   Market,
   NewsItem,
-  NewsSource,
   Passage,
 } from "../src/affairs/types.ts";
 
@@ -17,6 +16,11 @@ const symbols = [
   ["^GSPC", "S&P 500", "Indices"],
   ["^DJI", "Dow Jones", "Indices"],
   ["^IXIC", "Nasdaq Composite", "Indices"],
+  ["^FTSE", "FTSE 100", "Indices"],
+  ["^GDAXI", "DAX", "Indices"],
+  ["^N225", "Nikkei 225", "Indices"],
+  ["^BVSP", "Bovespa", "Indices"],
+  ["^AXJO", "ASX 200", "Indices"],
   ["AAPL", "Apple", "Stocks"],
   ["MSFT", "Microsoft", "Stocks"],
   ["NVDA", "NVIDIA", "Stocks"],
@@ -175,7 +179,7 @@ export function parseMarket(
 }
 async function get(url: string, kind: "text" | "json") {
   const r = await fetch(url, {
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(12000),
     headers: { "User-Agent": "CityPulse/1.0 public research dashboard" },
   });
   if (!r.ok) throw Error("Upstream HTTP " + r.status);
@@ -222,8 +226,12 @@ async function news() {
     rss.map(async ([source, url]) => {
       const result = await cached(
         "news:" + source,
-        300000,
-        async () => parseNews((await get(url, "text")) as string, source),
+        55000,
+        async () => {
+          const items = parseNews((await get(url, "text")) as string, source);
+          if (!items.length) throw Error("Empty publisher feed");
+          return items;
+        },
         [] as NewsItem[],
       );
       return { source, ...result };
@@ -244,13 +252,15 @@ async function tradeData() {
         returnGeometry: "false",
         f: "json",
       });
-      return parsePassages(
+      const rows = parsePassages(
         await get(
           "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query?" +
             params,
           "json",
         ),
       );
+      if (!rows.length) throw Error("No transit data");
+      return rows;
     },
     [] as Passage[],
   );
