@@ -1,39 +1,60 @@
 # CityPulse
 
-One map for world news, conflict reporting, natural hazards, internet anomalies, maritime traffic and markets. Check what changed in a country and export a briefing with the original sources.
+**Track world events, compare reports and build a sourced briefing on one map.**
 
-![CityPulse map with the integrated event feed](docs/monitor.png)
+[Open the map](https://sekaikx.github.io/CityPulse/) · [Download the full version](https://github.com/sekaikx/CityPulse/releases/latest) · [Quick start](#run-the-full-version) · [Report a problem](https://github.com/sekaikx/CityPulse/issues/new)
 
-## Start
+![Full CityPulse map showing clustered reports, market prices, the timeline and a searchable event feed](docs/monitor.png)
 
-Install Node.js 22.18 or later, then run
+CityPulse brings ten public feeds into one workspace. Follow a country, check what changed since you opened the map and export the reports behind your findings. The map and text exports work without an AI key.
+
+| Try it | What you get |
+| --- | --- |
+| [Browser demo](https://sekaikx.github.io/CityPulse/) | Five feeds covering earthquakes, natural hazards and internet disruptions. Includes watchlists, bookmarks, brief exports and city routes. |
+| [Full version](#run-the-full-version) | All five demo feeds plus BBC World, The Guardian, UN News, IMF PortWatch and Yahoo Finance. Includes optional NVIDIA summaries. |
+
+## Try an investigation
+
+**Has traffic through the Suez Canal changed?** In the full version, select **Trade → Via Suez**. Open the canal marker to compare its latest daily transit count with the median of up to 30 prior observations. Check the observation date before comparing it with current headlines.
+
+Choose **All** and search for Egypt or Suez. Use **+** to collect a passage estimate and related reports. **Create brief** exports up to eight items with timestamps and original links. Proximity alone cannot establish what caused a change.
+
+![Suez corridor with daily transit estimates for five passages](docs/trade.png)
+
+<details>
+<summary>More ways to use CityPulse</summary>
+
+- **Follow a region.** Choose countries in Watchlist. The updated count appears when new or revised reports arrive during your session.
+- **Compare sources.** Select a numbered ring to review nearby reports. Matched USGS and EMSC earthquakes include both catalogue links.
+- **Check market context.** Pick a symbol to inspect its timestamp, recent prices and change from the previous close. The full version covers 15 instruments across stocks, indices, commodities and currencies.
+- **Explore a city.** Open City routes for London or Helsinki to compare routes and test closures. [See the route comparison](docs/compare.png).
+- **Keep a record.** Bookmarks and watchlists stay in your browser. Download a brief to keep a portable copy.
+
+</details>
+
+## Run the full version
+
+Install [Node.js](https://nodejs.org/) 22.18 or later. On Windows, extract the [latest release](https://github.com/sekaikx/CityPulse/releases/latest) and double-click **Start CityPulse.cmd**. The first run installs dependencies and builds the app.
+
+For development on macOS, Linux or Windows, run
 
 ```sh
+git clone https://github.com/sekaikx/CityPulse.git
+cd CityPulse
 npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. The world monitor opens by default. **City routes** opens the existing London and Helsinki planner. On Windows, double-click **Start CityPulse.cmd** to start the full version. Old World Affairs links now open the same map.
+Open the local URL printed in the terminal. Use **Guide** for a walkthrough and **Sources & coverage** to inspect each feed.
 
-## Investigate a report
+## How the map works
 
-1. Choose a time range and event category. Search the report list by place, source or event name.
-2. Select a country or map marker. Drag to pan and use the zoom controls to inspect an area.
-3. Open a report to see its timestamp, measurement, location and original sources. Matched earthquake reports link to both catalogues.
-4. Use **Watchlist** to follow countries. Bookmarks save report snapshots in this browser.
-5. Select the plus on up to eight reports, then choose **Create brief**. Download the source list or request a short NVIDIA summary when configured. Verify the numbered references.
+The TypeScript adapters normalize public data into a shared report format. React renders a zoomable SVG map with D3 and Natural Earth geography. Screen-space clustering keeps overlapping reports selectable. The Node server caches publisher feeds, transit estimates and market prices. The browser fetches the five demo feeds directly.
 
-The in-app Guide explains these steps. Watchlists and saved reports stay in local browser storage.
-
-## Using the map
-
-- Choose one topic above the map or use **Layers** to combine several. A numbered ring groups nearby reports at the current zoom. Select a ring to list its reports, then open one to inspect the source.
-- Click a country to focus on it. Headlines appear at the first recognized country mentioned, and are searchable under all matched countries. These placements are approximate. **Feed only** shows reports with no reliable map position. Conflict tags are keyword matches and do not verify an incident.
-- Choose **Trade** to explore three illustrative commercial corridors. Select a passage to compare its latest transit count against the median of up to 30 earlier observations. Traffic at different passages can include the same ships.
-- Select **Markets** or a ticker symbol to inspect price history and the observation time. Markers represent market cities. The time range applies to events. Market and shipping snapshots remain visible until you select a timeline bar.
-- The **updated** count appears when the app detects new or revised reports after your initial load. Select it to review the changes, then mark them read. Changes are tracked for the current session.
-
-News links come from BBC World, The Guardian and UN News RSS feeds. Transit estimates come from [IMF PortWatch](https://portwatch.imf.org/) using UN Global Platform and Kpler data. They are delayed and can be revised. The map marks approximate passage reference points and does not track ships. Quotes use Yahoo Finance chart endpoints and may be delayed or unavailable. Review provider terms before redistributing data. The static build cannot serve the affairs API, so use the local server for this view.
+- **Headlines** use country mentions for approximate placement. Conflict tags are keyword matches. Headlines without a clear location remain searchable under **Feed only**.
+- **Trade** shows 28 maritime passages and three illustrative corridors. [IMF PortWatch](https://portwatch.imf.org/) estimates use UN Global Platform and Kpler data. Counts can be revised and the same vessel may cross multiple passages. Lines illustrate connections, without tracking individual ships.
+- **Markets** uses Yahoo Finance chart data. Prices may be delayed. Markers indicate market reference cities.
+- **Time filters** apply to events. Trade and market layers retain the latest snapshots until you select an individual timeline bar.
 
 ## Sources and limitations
 
@@ -61,7 +82,7 @@ npm run test:world
 npm run build:static
 ```
 
-Run `node tests/affairs-browser.mjs` with the dev server running to check the combined map, country clusters, corridors, market data and mixed briefs against live feeds. Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all five feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
+Run `node tests/affairs-browser.mjs` with the dev server running to check the combined map, country clusters, corridors, market data and mixed briefs against live feeds. Browser tests use Chrome. Set LIVE_NIM=1 to test the configured NVIDIA service and REQUIRE_ALL=1 to require all ten local feeds or all five demo feeds. Static output is in `dist-static/` and requires an HTTP or HTTPS host. The city planner and existing browser tests remain available.
 
 ## Software and data
 

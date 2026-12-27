@@ -314,6 +314,11 @@ type Focus = { point: Point; zoom: number };
 function World() {
   const { all, now, feeds, busy, ok, refresh, active, changed, clearChanges } =
     useWorld();
+  const availableKinds = local
+    ? kinds
+    : kinds.filter(
+        (k) => !["Trade", "News", "Conflict", "Markets"].includes(k),
+      );
   const [corridor, setCorridor] = useState(-1);
   const [group, groupBy] = useState<string[]>([]);
   const [onlyNew, showNew] = useState(false);
@@ -668,15 +673,28 @@ function World() {
         <section className="board">
           <div className="boardHeading">
             <div>
-              <h1>
-                {country
-                  ? countryName(country)
-                  : tab === "Watchlist"
-                    ? "Watched countries"
-                    : tab === "Saved"
-                      ? "Saved reports"
-                      : "World monitor"}
-              </h1>
+              <div className="monitorTitle">
+                <h1>
+                  {country
+                    ? countryName(country)
+                    : tab === "Watchlist"
+                      ? "Watched countries"
+                      : tab === "Saved"
+                        ? "Saved reports"
+                        : "World monitor"}
+                </h1>
+                {!local && (
+                  <a
+                    className="demoLink"
+                    href="https://github.com/sekaikx/CityPulse#run-the-full-version"
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Get the full ten-feed map on GitHub"
+                  >
+                    Demo · GitHub <ArrowUpRight />
+                  </a>
+                )}
+              </div>
               <button className="sourceBtn" onClick={() => show("sources")}>
                 <i
                   className={
@@ -1273,17 +1291,19 @@ function World() {
                 map to isolate a single layer.
               </p>
               <div className="layerGrid">
-                {kinds.map((k) => (
+                {availableKinds.map((k) => (
                   <button
                     key={k}
                     aria-pressed={!layers.length || layers.includes(k)}
                     onClick={() => {
-                      const current = layers.length ? layers : kinds;
+                      const current = layers.length ? layers : availableKinds;
                       const next = current.includes(k)
                         ? current.filter((x) => x !== k)
                         : [...current, k];
                       if (!next.length) return;
-                      setLayers(next.length === kinds.length ? [] : next);
+                      setLayers(
+                        next.length === availableKinds.length ? [] : next,
+                      );
                       clearFocus();
                       close();
                     }}
@@ -1296,9 +1316,9 @@ function World() {
                 ))}
               </div>
               <p>
-                Trade and market layers show the latest available snapshots.
-                Time ranges apply to events. Select a timeline bar to see events
-                alone.
+                {local
+                  ? "Trade and market layers show the latest available snapshots. Time ranges apply to events. Select a timeline bar to see events alone."
+                  : "This demo uses five public feeds. Run the full version for news, conflict reporting, trade corridors and market prices."}
               </p>
               <div className="briefActions">
                 <button className="edgeBtn" onClick={() => setLayer()}>

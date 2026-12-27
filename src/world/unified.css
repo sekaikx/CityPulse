@@ -263,3 +263,33 @@
     padding: 0 6px;
   }
 }
+
+.monitorTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.demoLink {
+  color: #bcd8ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.demoLink:hover {
+  text-decoration: underline;
+}
+@media (max-width: 500px) {
+  .monitorTitle {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .monitorTitle .demoLink {
+    font-size: 10px;
+  }
+  .world .demoLink svg {
+    width: 12px;
+    height: 12px;
+  }
+}
