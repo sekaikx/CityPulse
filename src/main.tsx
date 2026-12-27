@@ -33,11 +33,14 @@ import {
   TriangleAlert,
   X,
   Menu,
+  SquareTerminal,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./app.css";
+import "./console.css";
+import { Command, AnalystPanel, useAnalyst } from "./Analyst";
 import MapView, { type View } from "./MapView";
 import {
   analyze,
@@ -126,7 +129,7 @@ function useFeed(city: City) {
   }, [refresh]);
   return { ...data, busy, error, refresh };
 }
-type Tab = "Scenario" | "Disruptions" | "Access" | "Saved";
+type Tab = "Scenario" | "Disruptions" | "Access" | "Saved" | "Analyst";
 type Mode = "start" | "end" | "close" | null;
 type Saved = { name: string; plan: Plan; created: string };
 function Modal({
@@ -355,6 +358,22 @@ function App({ city }: { city: City }) {
     }
   });
   const feed = useFeed(city);
+  function openAnalysis() {
+    say("");
+    cancel();
+    setTab("Analyst");
+    collapse(false);
+    openReport(undefined);
+    panel.current?.scrollTo(0, 0);
+  }
+  const analyst = useAnalyst(city, plan, openAnalysis, focus);
+  const visible = tab === "Analyst" && analyst.draft ? analyst.draft : plan;
+  const display = useMemo(
+    () => (visible === plan ? { before, after } : analyze(city, visible)),
+    [visible, plan, before, after],
+  );
+  const isDraft = visible !== plan && tab === "Analyst" && !!analyst.draft;
+
   const selected = feed.items.find((r) => r.id === report),
     match = selected && city.matchReport(selected);
   const results = useMemo(
@@ -384,6 +403,10 @@ function App({ city }: { city: City }) {
     show(undefined);
   }
   function go(t: Tab) {
+    if (t !== "Analyst") {
+      analyst.reset();
+      analyst.write("");
+    }
     cancel();
     setTab(t);
     collapse(false);
@@ -398,6 +421,7 @@ function App({ city }: { city: City }) {
     focus({});
   }
   function reset() {
+    analyst.write("");
     change(sample);
     go("Scenario");
   }
@@ -483,6 +507,7 @@ function App({ city }: { city: City }) {
   }, [popup]);
   const nav = [
     ["Scenario", Route],
+    ["Analyst", SquareTerminal],
     ["Disruptions", Radio],
     ["Access", Hospital],
     ["Saved", FolderOpen],
@@ -574,44 +599,101 @@ function App({ city }: { city: City }) {
         </div>
       </header>
       <main>
-        <MapView
-          city={city}
-          plan={plan}
-          before={before}
-          after={after}
-          incidents={feed.items}
-          view={view}
-          onPick={mapPick}
-          onCut={(cut) => {
-            go("Scenario");
-            focus({ point: center(city, cut), zoom: 16 });
-            show(cut);
-          }}
-          onHospital={onHospital}
-          onIncident={see}
-          showHospitals={tab === "Access"}
-          showFeed={tab === "Disruptions"}
-          selecting={
-            mode
-              ? "Pick " +
-                (mode === "close"
-                  ? "a road to close"
-                  : mode === "start"
-                    ? "an origin"
-                    : "a destination") +
-                " on the map"
-              : ""
-          }
-          preview={preview}
-          cancel={cancel}
-          credits={() => modal("info")}
-        />
+        <div className="mapDesk">
+          <div className="mapFrame">
+            <MapView
+              city={city}
+              plan={visible}
+              before={display.before}
+              after={display.after}
+              incidents={feed.items}
+              view={view}
+              onPick={
+                isDraft
+                  ? () =>
+                      notify(
+                        "Apply or exit the analysis before editing streets.",
+                      )
+                  : mapPick
+              }
+              onCut={(cut) => {
+                if (isDraft) {
+                  focus({ point: center(city, cut), zoom: 16 });
+                  return;
+                }
+                go("Scenario");
+                focus({ point: center(city, cut), zoom: 16 });
+                show(cut);
+              }}
+              onHospital={
+                isDraft
+                  ? (node, name) => {
+                      focus({ point: streets.nodes[node], zoom: 16 });
+                      notify(name);
+                    }
+                  : onHospital
+              }
+              onIncident={
+                isDraft
+                  ? (i) => {
+                      focus({ point: i.point, zoom: 16 });
+                      notify(i.title + " · " + i.category + " · " + i.severity);
+                    }
+                  : see
+              }
+              showHospitals={
+                tab === "Access" ||
+                analyst.answer?.result.intent.action === "access"
+              }
+              showFeed={
+                tab === "Disruptions" ||
+                analyst.answer?.result.intent.action === "reports"
+              }
+              selecting={
+                mode
+                  ? "Pick " +
+                    (mode === "close"
+                      ? "a road to close"
+                      : mode === "start"
+                        ? "an origin"
+                        : "a destination") +
+                    " on the map"
+                  : ""
+              }
+              preview={preview}
+              cancel={cancel}
+              credits={() => modal("info")}
+            />
+            {isDraft && (
+              <button className="draftFlag" onClick={() => go("Scenario")}>
+                Analysis preview <X />
+              </button>
+            )}
+          </div>
+          <Command a={analyst} show={openAnalysis} />
+        </div>
         <aside className={collapsed ? "collapsed" : ""}>
           <button className="toggle" onClick={() => collapse(!collapsed)}>
             {collapsed ? <Menu /> : <ChevronDown />}
             {collapsed ? "Show " + tab : "Hide panel"}
           </button>
           <article ref={panel}>
+            {tab === "Analyst" && (
+              <AnalystPanel
+                a={analyst}
+                city={city}
+                plan={plan}
+                feed={feed}
+                focus={focus}
+                close={() => go("Scenario")}
+                apply={(p) => {
+                  change(p);
+                  go("Scenario");
+                  notify("Applied to this scenario");
+                }}
+                see={see}
+              />
+            )}
             {tab === "Scenario" && (
               <>
                 <div className="row title">
@@ -1095,6 +1177,13 @@ function App({ city }: { city: City }) {
             </a>
             . Map tiles by <a href="https://openfreemap.org">OpenFreeMap</a> and
             © OpenMapTiles. Map tiles and routing data may differ.
+          </p>
+          <h3>Analyst privacy</h3>
+          <p>
+            Typed questions and the active endpoint and closure names are sent
+            to NVIDIA for interpretation. The map, report filtering, quick tools
+            and routing calculations run locally. Model output is validated
+            before preview.
           </p>
           <h3>Powered by TfL Open Data</h3>
           <p>

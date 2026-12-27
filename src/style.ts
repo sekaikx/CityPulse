@@ -2,8 +2,8 @@ import type { StyleSpecification, LayerSpecification } from "maplibre-gl";
 const vector = { source: "world" };
 const road = { ...vector, "source-layer": "transportation" };
 const textPaint = {
-  "text-color": "#98abba",
-  "text-halo-color": "#111a23",
+  "text-color": "#a7a7aa",
+  "text-halo-color": "#111113",
   "text-halo-width": 1.8,
 };
 const textLayout = {
@@ -22,7 +22,7 @@ for (const [i, types] of [
     ...road,
     filter: ["in", ["get", "class"], ["literal", types]],
     paint: {
-      "line-color": ["#31404d", "#445567", "#53667a"][i],
+      "line-color": ["#39393c", "#4c4c50", "#606064"][i],
       "line-width": [
         "interpolate",
         ["exponential", 1.5],
@@ -51,14 +51,14 @@ export const baseStyle = {
     {
       id: "night",
       type: "background",
-      paint: { "background-color": "#17212b" },
+      paint: { "background-color": "#18181b" },
     },
     {
       id: "greens",
       type: "fill",
       ...vector,
       "source-layer": "park",
-      paint: { "fill-color": "#18322f", "fill-opacity": 0.9 },
+      paint: { "fill-color": "#252729", "fill-opacity": 0.9 },
     },
     {
       id: "wood",
@@ -66,20 +66,20 @@ export const baseStyle = {
       ...vector,
       "source-layer": "landcover",
       filter: ["in", ["get", "class"], ["literal", ["wood", "grass"]]],
-      paint: { "fill-color": "#1c3434" },
+      paint: { "fill-color": "#252729" },
     },
     {
       id: "thames",
       type: "fill",
       source: "river",
-      paint: { "fill-color": "#071521", "fill-outline-color": "#284356" },
+      paint: { "fill-color": "#060709", "fill-outline-color": "#33343b" },
     },
     {
       id: "water",
       type: "fill",
       ...vector,
       "source-layer": "water",
-      paint: { "fill-color": "#081623", "fill-outline-color": "#30546d" },
+      paint: { "fill-color": "#060709", "fill-outline-color": "#44444a" },
     },
     {
       id: "buildings",
@@ -88,8 +88,8 @@ export const baseStyle = {
       "source-layer": "building",
       minzoom: 12,
       paint: {
-        "fill-color": "#23303c",
-        "fill-outline-color": "#293844",
+        "fill-color": "#262629",
+        "fill-outline-color": "#313135",
         "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 14, 0.95],
       },
     },
@@ -99,7 +99,7 @@ export const baseStyle = {
       ...road,
       filter: ["in", ["get", "class"], ["literal", ["rail", "transit"]]],
       paint: {
-        "line-color": "#435361",
+        "line-color": "#4a4a4e",
         "line-dasharray": [2, 2],
         "line-width": 1,
         "line-opacity": 0.65,
@@ -112,7 +112,7 @@ export const baseStyle = {
       filter: ["==", ["get", "class"], "path"],
       minzoom: 13,
       paint: {
-        "line-color": "#374651",
+        "line-color": "#444448",
         "line-width": 0.8,
         "line-opacity": 0.7,
       },
@@ -130,7 +130,7 @@ export const baseStyle = {
         "text-size": 12,
         "text-transform": "uppercase",
       },
-      paint: { ...textPaint, "text-color": "#5886a4" },
+      paint: { ...textPaint, "text-color": "#929296" },
     },
     {
       id: "districts",
@@ -149,7 +149,7 @@ export const baseStyle = {
         "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10, 15, 15],
         "text-padding": 12,
       },
-      paint: { ...textPaint, "text-color": "#b7c9d7" },
+      paint: { ...textPaint, "text-color": "#c1c1c4" },
     },
     {
       id: "roads",

@@ -54,12 +54,12 @@ type Props = {
   credits: () => void;
 };
 const routes = [
-  ["under", "after", "#071520", 9, 0.95],
-  ["original", "before", "#d3d9e9", 3.5, 1],
-  ["glow", "after", "#39dff7", 15, 0.19],
-  ["changed", "after", "#54e2fb", 4.8, 1],
+  ["under", "after", "#050506", 9, 0.95],
+  ["original", "before", "#b5b7bb", 3.5, 1],
+  ["glow", "after", "#ffffff", 13, 0.12],
+  ["changed", "after", "#ffffff", 4.4, 1],
   ["closed-glow", "closed", "#ff664e", 16, 0.28],
-  ["closed", "closed", "#ff745e", 6, 1],
+  ["closed", "closed", "#ff674f", 6, 1],
   ["preview", "preview", "#ffc669", 7, 1],
 ] as const;
 export default function MapView(props: Props) {
@@ -169,7 +169,7 @@ export default function MapView(props: Props) {
         type: "line",
         source: "boundary",
         paint: {
-          "line-color": "#8cc8de",
+          "line-color": "#cccccc",
           "line-width": 1.8,
           "line-dasharray": [4, 3],
         },
@@ -223,7 +223,7 @@ export default function MapView(props: Props) {
             type: "line",
             source: id,
             paint: {
-              "line-color": i ? "#52697d" : "#344454",
+              "line-color": i ? "#68696c" : "#3c3c3e",
               "line-width": i ? 2.5 : 1.15,
             },
           },

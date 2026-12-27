@@ -46,7 +46,7 @@ try {
   assert.match(await page.locator(".impact strong").innerText(), /^\+/);
   await click("Save scenario");
   await page.getByLabel("Scenario name").fill("Bridge test");
-  await page.locator("form button").click();
+  await page.locator("dialog form button").click();
   await click("Swap");
   await nav("Saved");
   await page.locator(".saved .entry").click();
